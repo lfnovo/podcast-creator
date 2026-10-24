@@ -3,9 +3,10 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from esperanto import AIFactory
+from esperanto.providers.llm.structured_output import is_json_schema_unsupported_error
 from langchain_core.runnables import RunnableConfig
 from loguru import logger
 
@@ -19,10 +20,115 @@ from .core import (
     get_transcript_prompter,
     outline_parser,
 )
+from .defaults import DEFAULT_AUDIO_GAP_MS, validate_audio_gap_ms
 from .retry import create_retry_decorator, get_retry_config
 from .audio_groups import format_dialogue, group_dialogue, save_group_plan
 from .speakers import MULTI_SPEAKER_CHAR_LIMITS, SpeakerProfile
 from .state import PodcastState
+
+# Default output token limits; override via outline_config / transcript_config.
+# 8192 fits the bundled default models (gpt-4o-mini for outlines, claude-sonnet-5-5 for
+# transcripts). Models with a lower output cap need an explicit lower max_tokens.
+DEFAULT_OUTLINE_MAX_TOKENS = 8192
+DEFAULT_TRANSCRIPT_MAX_TOKENS = 8192
+
+
+_RESPONSE_FORMAT_REJECTION_SIGNALS = (
+    "unavailable",
+    "unsupported",
+    "not support",
+    "not implemented",
+    "must be 'text'",
+    'must be "text"',
+)
+
+
+def _is_json_schema_rejection(error: BaseException) -> bool:
+    """Whether a provider error means the endpoint can't do json_schema structured output.
+
+    Uses esperanto's shared detection, plus HTTP 400 errors that say the
+    ``response_format`` is unavailable or unsupported without naming ``json_schema``
+    (e.g. "This response_format type is unavailable now"). A 400 that merely
+    mentions ``response_format`` (a proxy echoing the request body) does not count.
+    """
+    if isinstance(error, Exception) and is_json_schema_unsupported_error(error):
+        return True
+    status_code = getattr(error, "status_code", None)
+    if status_code is None:
+        status_code = getattr(getattr(error, "response", None), "status_code", None)
+    if status_code != 400:
+        return False
+    message = str(error).lower()
+    return "response_format" in message and any(
+        signal in message for signal in _RESPONSE_FORMAT_REJECTION_SIGNALS
+    )
+
+
+class _SchemaFallbackModel:
+    """LangChain chat model that requests json_schema and falls back to generic JSON.
+
+    The fallback applies only when the caller did not set ``structured`` explicitly,
+    happens at most once, and is remembered through ``json_mode_models`` so later
+    calls in the same run go straight to generic JSON.
+    """
+
+    def __init__(
+        self,
+        provider: str,
+        model_name: str,
+        max_tokens: int,
+        schema: Any,
+        user_config: Dict[str, Any],
+        json_mode_models: List[str],
+    ):
+        self.provider = provider
+        self.model_name = model_name
+        self.key = f"{provider}/{model_name}"
+        self.uses_default_schema = "structured" not in user_config
+        self.json_mode = self.uses_default_schema and self.key in json_mode_models
+        self._config = {
+            "max_tokens": max_tokens,
+            "structured": {"type": "json"}
+            if self.json_mode
+            else {"type": "json_schema", "schema": schema},
+            **user_config,
+        }
+        self._model = self._create(self._config)
+
+    def _create(self, config: Dict[str, Any]) -> Any:
+        return AIFactory.create_language(
+            self.provider, self.model_name, config=config
+        ).to_langchain()
+
+    async def ainvoke(self, prompt_text: str) -> Any:
+        try:
+            return await self._model.ainvoke(prompt_text)
+        except Exception as error:
+            if (
+                not self.uses_default_schema
+                or self.json_mode
+                or not _is_json_schema_rejection(error)
+            ):
+                raise
+            logger.warning(
+                f"{self.key} rejected json_schema structured output; "
+                "retrying in generic JSON mode. "
+                f"Original error: {error}"
+            )
+            json_model = self._create({**self._config, "structured": {"type": "json"}})
+            result = await json_model.ainvoke(prompt_text)
+            # Commit the downgrade only once generic JSON actually worked
+            self._model = json_model
+            self.json_mode = True
+            return result
+
+
+def _json_mode_models(state: PodcastState, *models: _SchemaFallbackModel) -> List[str]:
+    keys = list(state.get("json_mode_models") or [])
+    for model in models:
+        if model.json_mode and model.uses_default_schema and model.key not in keys:
+            keys.append(model.key)
+    return keys
 
 
 async def generate_outline_node(state: PodcastState, config: RunnableConfig) -> Dict:
@@ -34,17 +140,15 @@ async def generate_outline_node(state: PodcastState, config: RunnableConfig) -> 
     outline_model_name = configurable.get("outline_model", "gpt-4o-mini")
     outline_config = configurable.get("outline_config") or {}
 
-    # Create outline model
-    merged_config = {
-        "max_tokens": 3000,
-        "structured": {"type": "json"},
-        **outline_config,
-    }
-    outline_model = AIFactory.create_language(
+    # Create outline model (json_schema, with a generic JSON fallback)
+    outline_model = _SchemaFallbackModel(
         outline_provider,
         outline_model_name,
-        config=merged_config,
-    ).to_langchain()
+        DEFAULT_OUTLINE_MAX_TOKENS,
+        outline_parser.pydantic_object,
+        outline_config,
+        state.get("json_mode_models") or [],
+    )
 
     # Build retry decorator from configurable settings
     retry_cfg = get_retry_config(configurable)
@@ -75,7 +179,10 @@ async def generate_outline_node(state: PodcastState, config: RunnableConfig) -> 
 
     logger.info(f"Generated outline with {len(outline_result.segments)} segments")
 
-    return {"outline": outline_result}
+    return {
+        "outline": outline_result,
+        "json_mode_models": _json_mode_models(state, outline_model),
+    }
 
 
 async def generate_transcript_node(state: PodcastState, config: RunnableConfig) -> Dict:
@@ -90,23 +197,21 @@ async def generate_transcript_node(state: PodcastState, config: RunnableConfig) 
     transcript_model_name: str = configurable.get("transcript_model", "gpt-4o-mini")
     transcript_config = configurable.get("transcript_config") or {}
 
-    # Create transcript model
-    merged_config = {
-        "max_tokens": 5000,
-        "structured": {"type": "json"},
-        **transcript_config,
-    }
-    transcript_model = AIFactory.create_language(
-        transcript_provider,
-        transcript_model_name,
-        config=merged_config,
-    ).to_langchain()
-
     # Create validated transcript parser
     speaker_profile = state["speaker_profile"]
     assert speaker_profile is not None, "speaker_profile must be provided"
     speaker_names = speaker_profile.get_speaker_names()
     validated_transcript_parser = create_validated_transcript_parser(speaker_names)
+
+    # Create transcript model (json_schema, with a generic JSON fallback)
+    transcript_model = _SchemaFallbackModel(
+        transcript_provider,
+        transcript_model_name,
+        DEFAULT_TRANSCRIPT_MAX_TOKENS,
+        validated_transcript_parser.pydantic_object,
+        transcript_config,
+        state.get("json_mode_models") or [],
+    )
 
     # Build retry decorator from configurable settings
     retry_cfg = get_retry_config(configurable)
@@ -152,7 +257,10 @@ async def generate_transcript_node(state: PodcastState, config: RunnableConfig) 
 
     logger.info(f"Generated transcript with {len(transcript)} dialogue segments")
 
-    return {"transcript": transcript}
+    return {
+        "transcript": transcript,
+        "json_mode_models": _json_mode_models(state, transcript_model),
+    }
 
 
 def route_audio_generation(state: PodcastState, config: RunnableConfig) -> str:
@@ -390,10 +498,14 @@ async def combine_audio_node(state: PodcastState, config: RunnableConfig) -> Dic
 
     clips_dir = state["output_dir"] / "clips"
     audio_dir = state["output_dir"] / "audio"
+    gap_ms = config.get("configurable", {}).get("audio_gap_ms")
+    if gap_ms is None:
+        gap_ms = DEFAULT_AUDIO_GAP_MS
+    validate_audio_gap_ms(gap_ms)
 
     # Combine audio files
     result = await combine_audio_files(
-        clips_dir, f"{state['episode_name']}.mp3", audio_dir
+        clips_dir, f"{state['episode_name']}.mp3", audio_dir, gap_ms=gap_ms
     )
 
     final_path = Path(result["combined_audio_path"])
