@@ -59,10 +59,14 @@ async def create_podcast(
     retry_max_attempts: Optional[int] = None,
     retry_wait_multiplier: Optional[int] = None,
     language: Optional[str] = None,
+    audio_section_starts: Optional[List[int]] = None,
     audio_gap_ms: Optional[int] = None,
 ) -> Dict:
     """
     High-level function to create a podcast using the LangGraph workflow
+
+    ``audio_section_starts`` optionally identifies zero-based transcript turn
+    indices at outline section starts, used for multi-speaker audio grouping.
 
     Args:
         content: Source content for the podcast
@@ -169,6 +173,7 @@ async def create_podcast(
         "transcript_model": transcript_model,
         "outline_config": outline_config,
         "transcript_config": transcript_config,
+        "audio_section_starts": audio_section_starts or [],
     }
     if audio_gap_ms is not None:
         configurable["audio_gap_ms"] = audio_gap_ms
