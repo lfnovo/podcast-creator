@@ -20,5 +20,5 @@ Every call to a language model or a text-to-speech service goes through Esperant
 
 ## Consequences
 
-- A provider that Esperanto adds is available here without a code change.
+- A provider that Esperanto adds can generate an episode here without a code change. The web interface keeps its own lists of providers and voices, so it shows a new one only after someone adds it there.
 - A defect in a provider call is fixed in Esperanto. Here, at most, the minimum version changes.

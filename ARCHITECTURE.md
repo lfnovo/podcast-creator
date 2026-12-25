@@ -1,6 +1,6 @@
 # Architecture
 
-How the pieces fit today, and what a change in one reaches. The reasons are in [`decisions/`](decisions/), one rule per file; an active decision wins over this page.
+How the pieces fit today, and what a change in one reaches. The reasons are in [`decisions/`](decisions/), one rule per file; an active decision wins over this page. Where the code does not follow a rule yet, an open issue labelled `bug` says so.
 
 ## The path of an episode
 
@@ -9,11 +9,11 @@ create_podcast()          resolves options, validates, loads the speakers
   -> outline              one model call
   -> transcript           one model call per segment, each one sees the dialogue so far
   -> audio clips          one voice call per turn, in batches, one file each in clips/
-  -> combined audio       one ffmpeg process
+  -> combined audio       one ffmpeg process joins every clip, after one that reads the format
   -> outline.json, transcript.json, audio/<episode>.mp3
 ```
 
-The steps are a LangGraph graph and share one state. Content, speakers and results travel in the state; providers, models and options travel in LangGraph's `configurable`.
+The steps are a LangGraph graph and share one state. What the episode is about travels in the state: content, briefing, segments, language, results, and the speaker profile, which carries the voice provider, its model and its options. The text models, their options, the retries and the pause between turns travel in LangGraph's `configurable`.
 
 **There are two ways in.** `create_podcast()` is the usual one. `podcast_graph` is public too, and who calls it skips everything the first one does: defaults, profiles and validation. So a step reads a new key with a fallback, and never assumes that someone checked it.
 
@@ -39,7 +39,7 @@ They are found in this order: `configure()`, working directory, package ([D-005]
 
 A model may return a plain text, a list of parts, a block of thinking (even unclosed) or an endpoint's refusal of the format. The answer always passes through the same three steps: join the text, remove the thinking, read it with the schema. The outline and the transcript each do it, so a fix in one goes to the other.
 
-The model is asked for JSON with a schema. If the endpoint refuses, the same call is made once in generic JSON mode, and the rest of the run stays in that mode. The answer is validated in both.
+The model is asked for JSON with a schema. If the endpoint says it does not support the schema, and the caller did not set `structured`, the same call is made once in generic JSON mode, and that model stays in it for the rest of the run. The answer is validated in both.
 
 ## Errors and retries
 

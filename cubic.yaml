@@ -12,7 +12,6 @@ reviews:
 
   ignore:
     files:
-      - 'CHANGELOG.md'
       - 'uv.lock'
       - 'decisions/INDEX.md'      # generated
       - 'scripts/decisions.py'    # copied from the oss-maintainer plugin

@@ -1,6 +1,6 @@
 # .maintainer
 
-How this repository is maintained, for the maintainer and for the [oss-maintainer](https://github.com/lfnovo/oss-maintainer) plugin. What anyone needs in order to contribute is in the files at the root.
+How this repository is maintained, for the maintainer and for the [oss-maintainer](https://github.com/lfnovo/oss-maintainer) plugin. What anyone needs in order to contribute is in the files at the root and in [`decisions/`](../decisions/README.md).
 
 | File | Purpose |
 |---|---|

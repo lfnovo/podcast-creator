@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import hashlib
-import json
+import os
 import shutil
 import subprocess
 import sys
@@ -14,6 +14,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src" / "podcast_creator"
+
+# What `podcast-creator init` writes, and the file of the package it copies.
+INIT_FILES = {
+    "prompts/podcast/outline.jinja": "prompts/podcast/outline.jinja",
+    "prompts/podcast/transcript.jinja": "prompts/podcast/transcript.jinja",
+    "speakers_config.json": "speakers_config.json",
+    "episodes_config.json": "episodes_config.json",
+    "example_usage.py": "examples/example_usage.py",
+}
 
 # Runs with the installed wheel, from an empty folder, so only packaged files can answer.
 SMOKE = """
@@ -28,10 +37,18 @@ assert pc.load_episode_config("tech_discussion").speaker_config
 """
 
 
+# A PYTHONPATH that points at the checkout would hide a file missing from the wheel.
+ENV = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
+
+
 def run(command: list[str | Path], cwd: Path) -> str:
     print("+", *command, flush=True)
     result = subprocess.run(
-        [str(part) for part in command], cwd=cwd, text=True, stdout=subprocess.PIPE
+        [str(part) for part in command],
+        cwd=cwd,
+        env=ENV,
+        text=True,
+        stdout=subprocess.PIPE,
     )
     print(result.stdout, end="", flush=True)
     result.check_returncode()
@@ -57,8 +74,10 @@ def check_contents(wheel: Path) -> None:
 
 def check_install(wheel: Path, work: Path) -> None:
     run(["uv", "venv", "--quiet", "--python", sys.executable, work / "env"], work)
-    bin_dir = work / "env" / ("Scripts" if sys.platform == "win32" else "bin")
-    python = bin_dir / "python"
+    windows = sys.platform == "win32"
+    bin_dir = work / "env" / ("Scripts" if windows else "bin")
+    suffix = ".exe" if windows else ""
+    python = bin_dir / f"python{suffix}"
     run(["uv", "pip", "install", "--quiet", "--python", python, wheel], work)
 
     empty = work / "empty"
@@ -67,17 +86,14 @@ def check_install(wheel: Path, work: Path) -> None:
     if not Path(origin).is_relative_to(work):
         raise SystemExit(f"the import came from {origin}, not from the wheel")
 
-    cli = bin_dir / "podcast-creator"
+    cli = bin_dir / f"podcast-creator{suffix}"
     version = wheel.name.split("-")[1]
     if version not in run([cli, "--version"], empty):
         raise SystemExit(f"podcast-creator --version does not answer {version}")
     project = work / "project"
     run([cli, "init", "--output-dir", project], empty)
-    for name in ("speakers_config.json", "episodes_config.json"):
-        json.loads((project / name).read_text(encoding="utf-8"))
-    for name in ("outline.jinja", "transcript.jinja"):
-        source = PACKAGE / "resources/prompts/podcast" / name
-        if (project / "prompts/podcast" / name).read_text() != source.read_text():
+    for name, source in INIT_FILES.items():
+        if (project / name).read_bytes() != (PACKAGE / "resources" / source).read_bytes():
             raise SystemExit(f"init wrote a {name} that differs from the package's")
 
 

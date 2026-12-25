@@ -22,4 +22,4 @@ Prompts, speaker profiles and episode profiles are looked up in the same order: 
 ## Consequences
 
 - The command that starts a project copies the package's files to the working directory, where they take precedence.
-- A file with one of those names in the working directory changes the result of every run started there.
+- A file with one of those names in the working directory changes the result of every run started there, unless the program configured its own.

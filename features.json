@@ -58,6 +58,7 @@
   "edges": [
     { "from": "script", "to": "profiles-and-prompts", "type": "depends_on", "why": "The prompts, the speakers and the models come from the profiles." },
     { "from": "episode-audio", "to": "script", "type": "depends_on", "why": "Each turn of the dialogue becomes one clip." },
+    { "from": "web-ui", "to": "episode-audio", "type": "depends_on", "why": "Creating an episode there runs the whole generation." },
     { "from": "web-ui", "to": "profiles-and-prompts", "type": "shares_component", "why": "The interface edits the files of the working directory that the library reads." }
   ]
 }
