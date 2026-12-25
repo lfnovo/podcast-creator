@@ -15,7 +15,7 @@ changelog = "CHANGELOG.md"
 version_files = ["pyproject.toml", "uv.lock"]
 lock_command = "uv lock"
 # Pushing a v* tag (`make tag`) publishes to PyPI too: release/runbook.md.
-distribution_trigger = "CONFIRM: running the Create Tag workflow"
+distribution_trigger = "running the Create Tag workflow"
 publish_workflow = ".github/workflows/publish.yml"
 consumer_surfaces = ["arguments and exported names", "prompt variables", "profile fields", "outline.json and transcript.json", "CLI"]
 
