@@ -93,7 +93,8 @@ def check_install(wheel: Path, work: Path) -> None:
     project = work / "project"
     run([cli, "init", "--output-dir", project], empty)
     for name, source in INIT_FILES.items():
-        if (project / name).read_bytes() != (PACKAGE / "resources" / source).read_bytes():
+        written = (project / name).read_text(encoding="utf-8")
+        if written != (PACKAGE / "resources" / source).read_text(encoding="utf-8"):
             raise SystemExit(f"init wrote a {name} that differs from the package's")
 
 
