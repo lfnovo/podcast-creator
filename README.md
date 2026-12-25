@@ -710,67 +710,6 @@ HTTPS_PROXY=http://user:password@proxy.example.com:8080
 
 The underlying libraries (esperanto, content-core) automatically detect and use these standard proxy environment variables for all network requests.
 
-## 🧪 Development
-
-### Installing for Development
-
-```bash
-git clone <repository-url>
-cd podcast-creator
-
-# Install with uv (recommended)
-uv sync
-
-# This installs the package in editable mode
-# along with all dependencies
-```
-
-### Project Structure
-
-```text
-podcast-creator/
-├── src/
-│   └── podcast_creator/
-│       ├── __init__.py           # Public API
-│       ├── config.py             # Configuration system
-│       ├── cli.py                # CLI commands (with UI command)
-│       ├── core.py               # Core utilities
-│       ├── graph.py              # LangGraph workflow
-│       ├── nodes.py              # Workflow nodes
-│       ├── retry.py              # Retry utilities with exponential backoff
-│       ├── speakers.py           # Speaker management
-│       ├── episodes.py           # Episode profile management
-│       ├── state.py              # State management
-│       ├── validators.py         # Validation utilities
-│       └── resources/            # Bundled templates
-│           ├── prompts/
-│           ├── speakers_config.json
-│           ├── episodes_config.json
-│           ├── streamlit_app/    # Web interface
-│           └── examples/
-├── pyproject.toml               # Package configuration
-└── README.md
-```
-
-### Testing
-
-```bash
-# Test the package
-python -c "from podcast_creator import create_podcast; print('Import successful')"
-
-# Test CLI
-podcast-creator --help
-
-# Test web interface
-podcast-creator ui
-
-# Test initialization
-mkdir test_project
-cd test_project
-podcast-creator init
-python example_usage.py
-```
-
 ## 📝 Examples
 
 Check the `examples/` directory for:
@@ -784,20 +723,7 @@ Check the `examples/` directory for:
 
 ## 🤝 Contributing
 
-We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details on:
-
-- 🚀 Getting started with development
-- 📋 Our pull request process  
-- 🧪 Testing guidelines
-- 🎨 Code style and standards
-- 🐛 How to report bugs
-- 💡 How to suggest new features
-
-Quick links:
-- [Good First Issues](https://github.com/lfnovo/podcast-creator/labels/good%20first%20issue)
-- [Contributing Guide](CONTRIBUTING.md)
-- [Report a Bug](https://github.com/lfnovo/podcast-creator/issues/new?template=bug_report.md)
-- [Request a Feature](https://github.com/lfnovo/podcast-creator/issues/new?template=feature_request.md)
+Setup, tests and what a pull request needs are in the [Contributing Guide](CONTRIBUTING.md). To help without code, [report a bug](https://github.com/lfnovo/podcast-creator/issues/new?template=bug_report.md) or propose an idea in the [discussions](https://github.com/lfnovo/podcast-creator/discussions).
 
 ## 📄 License
 

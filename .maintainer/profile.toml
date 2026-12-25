@@ -1,12 +1,33 @@
-# .maintainer/profile.toml — minimal profile: review and triage only (schema v1)
-# Add [release], [discussions] or [smoke] later by running init again.
+# Choices the oss-maintainer plugin reads: releases, triage and review (schema v1).
 schema_version = 1
 
 [project]
 name = "podcast-creator"
 repo = "lfnovo/podcast-creator"
 artifact = "pypi-library"
-commands_doc = "AGENTS.md"
+
+[commands.validator]
+run = "make test && uv run ruff check ."
+timeout = "5m"
+
+[release]
+changelog = "CHANGELOG.md"
+version_files = ["pyproject.toml", "uv.lock"]
+lock_command = "uv lock"
+# Pushing a v* tag (`make tag`) publishes to PyPI too: release/runbook.md.
+distribution_trigger = "running the Create Tag workflow"
+publish_workflow = ".github/workflows/publish.yml"
+consumer_surfaces = ["arguments and exported names", "prompt variables", "profile fields", "outline.json and transcript.json", "CLI", "web interface"]
+
+[release.gates]
+mandatory = ["validator", "package-gate", "owner-checks", "notes-approved"]
+optional = ["security-alerts"]
+not_gates = ["mypy", "ruff-format"]
+
+[artifacts.pypi]
+package = "podcast-creator"
+gate = "make package-check"
+surfaces = ["library", "cli"]
 
 [labels]
 needs_triage = "needs-triage"
@@ -25,7 +46,6 @@ rules = ".maintainer/triage.md"
 batch_approval = "one-at-a-time"
 
 [review]
-docs = ["AGENTS.md", "CONTRIBUTING.md"]
 reviewers = []
 
 [comms]

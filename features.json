@@ -1,0 +1,64 @@
+{
+  "version": 0,
+  "root": {
+    "id": "podcast-creator",
+    "name": "Podcast Creator",
+    "purpose": "Turn text into a finished podcast episode with one call, with the models and voices the user chooses.",
+    "governed_by": ["D-001", "D-002", "D-004"],
+    "paths": ["src/podcast_creator/graph.py", "src/podcast_creator/__init__.py"],
+    "docs": ["README.md"]
+  },
+  "features": [
+    {
+      "id": "script",
+      "name": "Write the script",
+      "parent": "podcast-creator",
+      "purpose": "An outline and a dialogue between the chosen speakers, in the chosen language, from any text.",
+      "governed_by": ["D-003", "D-008", "D-009"],
+      "paths": ["src/podcast_creator/nodes.py", "src/podcast_creator/core.py", "src/podcast_creator/language.py", "src/podcast_creator/retry.py"],
+      "docs": ["README.md"]
+    },
+    {
+      "id": "episode-audio",
+      "name": "Produce the audio",
+      "parent": "podcast-creator",
+      "purpose": "One voice per speaker, with pauses between turns, joined in a single MP3 file.",
+      "governed_by": ["D-003", "D-006", "D-007", "D-009"],
+      "paths": ["src/podcast_creator/nodes.py", "src/podcast_creator/core.py", "src/podcast_creator/retry.py"],
+      "docs": ["README.md"]
+    },
+    {
+      "id": "profiles-and-prompts",
+      "name": "Reusable profiles and prompts",
+      "parent": "podcast-creator",
+      "purpose": "Speakers, episode formats and prompts that the user picks by name, changes or replaces.",
+      "governed_by": ["D-005"],
+      "paths": ["src/podcast_creator/config.py", "src/podcast_creator/episodes.py", "src/podcast_creator/speakers.py", "src/podcast_creator/resources/**"],
+      "docs": ["README.md"]
+    },
+    {
+      "id": "cli",
+      "name": "Command line",
+      "parent": "podcast-creator",
+      "purpose": "Start a project with editable files, and open the web interface.",
+      "governed_by": ["D-005"],
+      "paths": ["src/podcast_creator/cli.py"],
+      "docs": ["README.md"]
+    },
+    {
+      "id": "web-ui",
+      "name": "Web interface",
+      "parent": "podcast-creator",
+      "purpose": "Edit profiles, create episodes from text, files and links, and listen to them, without writing code.",
+      "governed_by": ["D-005", "D-007"],
+      "paths": ["src/podcast_creator/resources/streamlit_app/**"],
+      "docs": ["src/podcast_creator/resources/streamlit_app/README.md"]
+    }
+  ],
+  "edges": [
+    { "from": "script", "to": "profiles-and-prompts", "type": "depends_on", "why": "The prompts, the speakers and the models come from the profiles." },
+    { "from": "episode-audio", "to": "script", "type": "depends_on", "why": "Each turn of the dialogue becomes one clip." },
+    { "from": "web-ui", "to": "episode-audio", "type": "depends_on", "why": "Creating an episode there runs the whole generation." },
+    { "from": "web-ui", "to": "profiles-and-prompts", "type": "shares_component", "why": "The interface edits the files of the working directory that the library reads." }
+  ]
+}

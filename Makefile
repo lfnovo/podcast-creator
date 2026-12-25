@@ -1,13 +1,16 @@
-.PHONY: ruff lint test
+.PHONY: ruff lint test package-check tag
 
 lint:
 	uv run python -m mypy .
 
 ruff:
-	ruff check . --fix
+	uv run ruff check . --fix
 
 test:
 	uv run pytest -v
+
+package-check:
+	uv run python scripts/package_check.py
 
 tag:
 	@version=$$(grep '^version = ' pyproject.toml | sed 's/version = "\(.*\)"/\1/'); \
