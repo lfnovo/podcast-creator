@@ -1,297 +1,60 @@
 # Contributing to Podcast Creator
 
-First off, thank you for considering contributing to Podcast Creator! 🎉 It's people like you that make this project better for everyone.
+How work enters the repository and what a PR needs to leave it. Coding rules, for people and agents alike: [AGENTS.md](AGENTS.md). Map of the code: [ARCHITECTURE.md](ARCHITECTURE.md). When documents disagree, an active [decision](decisions/README.md) wins, then ARCHITECTURE.md.
 
-## 🎯 Ways to Contribute
+A problem with a provider or a voice service usually belongs to [Esperanto](https://github.com/lfnovo/esperanto), and one that happens only inside Open Notebook to [Open Notebook](https://github.com/lfnovo/open-notebook). For a bug here, the version, the providers and models, and the full error are what we need.
 
-There are many ways to contribute to this project:
+## Before you start
+<!-- shared: kept current by the oss-maintainer `setup` skill; delete both markers to make this text yours -->
 
-- **🐛 Report bugs** and help us verify fixes as they are checked in
-- **💡 Suggest new features** or enhancements
-- **📝 Improve documentation** - fix typos, clarify usage, add examples
-- **🔧 Submit bug fixes** - review our [open issues](https://github.com/lfnovo/podcast-creator/issues)
-- **✨ Add new features** - check our roadmap or propose your own ideas
-- **🎨 Improve UI/UX** - enhance the Streamlit interface
-- **🧪 Add tests** - increase code coverage and reliability
-- **🌍 Add translations** - help make the project accessible globally
+| You have | Do |
+|---|---|
+| A small bug fix or a docs fix | Open a PR directly |
+| A feature or a change to a public interface | Propose it in a discussion. Once someone will implement it, it becomes an issue; wait for its `ready` label |
+| A question | Open a discussion |
 
-## 🚀 Getting Started
+Search open issues **and open PRs** for the same work first. To take an issue, ask for it in a comment and wait to be assigned.
 
-### Prerequisites
+An issue is **ready** when it has:
 
-- Python 3.10.6 or higher
-- [uv](https://github.com/astral-sh/uv) (recommended) or pip
-- Git
+- a problem anyone can reproduce, or a use case with example code;
+- a settled design. If a question appears later, ask in the issue;
+- acceptance criteria that can be checked one by one;
+- the search that finds every affected place, not only a list of files;
+- links to the external API's docs, when it depends on one.
+<!-- /shared -->
 
-### Development Setup
+## Setup
 
-1. **Fork the repository**
-   ```bash
-   # Click the 'Fork' button on GitHub, then clone your fork
-   git clone https://github.com/YOUR-USERNAME/podcast-creator.git
-   cd podcast-creator
-   ```
+You need Python 3.10.6 or newer and [uv](https://docs.astral.sh/uv/). ffmpeg comes with the dependencies.
 
-2. **Create a virtual environment and install dependencies**
-   ```bash
-   # Using uv (recommended)
-   uv sync
-   
-   # Or using pip
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   pip install -e ".[dev,ui]"
-   ```
-
-3. **Set up your environment**
-   ```bash
-   cp .env.example .env
-   # Edit .env and add your API keys
-   ```
-
-4. **Run tests to ensure everything is working**
-   ```bash
-   uv run pytest -v
-   # or
-   make test
-   ```
-
-## 💻 Development Workflow
-
-1. **Create a new branch for your feature/fix**
-   ```bash
-   git checkout -b feature/amazing-new-feature
-   # or
-   git checkout -b fix/issue-123
-   ```
-
-2. **Make your changes**
-   - Write clear, self-documenting code
-   - Follow the existing code style
-   - Add docstrings to new functions/classes
-   - Update tests as needed
-
-3. **Test your changes**
-   ```bash
-   # Run tests
-   uv run pytest -v
-   
-   # Run linting
-   make lint
-   make ruff
-   
-   # Test the CLI
-   uv run podcast-creator --help
-   
-   # Test the UI (if applicable)
-   uv run podcast-creator ui
-   ```
-
-4. **Commit your changes**
-   ```bash
-   git add .
-   git commit -m "feat: add amazing new feature
-   
-   - Detailed description of what changed
-   - Why this change was needed
-   - Any breaking changes or migration notes"
-   ```
-
-## 📋 Pull Request Process
-
-1. **Update documentation** if you've changed APIs or added features
-2. **Add tests** for new functionality
-3. **Ensure all tests pass** - we have CI that will check this
-4. **Update the README.md** if needed
-5. **Submit your pull request**:
-   - Use a clear, descriptive title
-   - Fill out the PR template completely
-   - Link any related issues
-   - Add screenshots for UI changes
-
-### PR Title Convention
-
-We follow conventional commits for PR titles:
-
-- `feat:` - New feature
-- `fix:` - Bug fix
-- `docs:` - Documentation only changes
-- `style:` - Code style changes (formatting, etc)
-- `refactor:` - Code changes that neither fix bugs nor add features
-- `perf:` - Performance improvements
-- `test:` - Adding or updating tests
-- `chore:` - Maintenance tasks
-
-Examples:
-- `feat: add support for Anthropic Claude models`
-- `fix: resolve audio synchronization issue in long podcasts`
-- `docs: improve episode profile documentation`
-
-## 🧪 Testing Guidelines
-
-- Write tests for new features using pytest
-- Maintain or improve code coverage
-- Test edge cases and error conditions
-- Use meaningful test names that describe what's being tested
-
-Example test structure:
-```python
-def test_create_podcast_with_episode_profile():
-    """Test that create_podcast works correctly with episode profiles."""
-    # Arrange
-    content = "Test content"
-    
-    # Act
-    result = await create_podcast(
-        content=content,
-        episode_profile="tech_discussion"
-    )
-    
-    # Assert
-    assert result is not None
-    assert "final_output_file_path" in result
+```bash
+git clone https://github.com/lfnovo/podcast-creator.git && cd podcast-creator
+uv sync --all-extras
+make test                      # offline, no credentials
+uv run podcast-creator ui      # the web interface
 ```
 
-## 🎨 Code Style
+To generate a real episode, copy `.env.example` to `.env` and fill in the keys of the providers you use. Those calls are paid.
 
-- We use `ruff` for code formatting and linting
-- Follow PEP 8 guidelines
-- Use type hints where possible
-- Write descriptive variable and function names
-- Keep functions focused and small
-- Add docstrings to all public functions/classes
+## Before you open the PR
+<!-- shared: kept current by the oss-maintainer `setup` skill; delete both markers to make this text yours -->
 
-Example:
-```python
-async def generate_podcast_outline(
-    content: str,
-    briefing: str,
-    num_segments: int = 4
-) -> Outline:
-    """Generate a structured outline for a podcast episode.
-    
-    Args:
-        content: The source content to base the podcast on
-        briefing: Instructions for how to approach the content
-        num_segments: Number of segments to create
-        
-    Returns:
-        Outline object containing structured segments
-        
-    Raises:
-        ValueError: If content is empty or num_segments < 1
-    """
-    # Implementation here
-```
+- [ ] One subject per PR, with a [conventional](https://www.conventionalcommits.org/) title (`fix:`, `feat:`, `docs:`)
+- [ ] Every acceptance criterion of the issue is done, or the PR says which is not and why
+- [ ] The checks and "done" lists in AGENTS.md pass, and the diff holds up against `REVIEW.md`
+- [ ] `CHANGELOG.md` has an entry under `Unreleased` if a user can notice the change
+- [ ] The description lists the decisions the PR follows, contradicts or adds, or says "none"
 
-## 📚 Documentation
+**Changelog entry.** One or two sentences on what changes for the user and what they must do, with the issue number, in the existing section for its type. Mark it **Breaking** only when working code has to change.
 
-- Update docstrings for any changed functions
-- Add examples for new features
-- Update the README if you add new functionality
-- Consider adding Jupyter notebook examples for complex features
-- Keep documentation clear and concise
+**CI on a first PR** waits for a maintainer to approve it. If it does not start, comment on the PR.
 
-## 🐛 Reporting Bugs
+**Review.** Answer each finding with the commit that fixes it or the reason it does not apply. Bots can be wrong; check before you change code.
+<!-- /shared -->
 
-Before submitting a bug report:
+A change in the web interface comes with a screenshot.
 
-1. **Check existing issues** to avoid duplicates
-2. **Try the latest version** - your issue might be fixed
-3. **Collect information**:
-   - Python version
-   - Operating system
-   - Full error messages and stack traces
-   - Steps to reproduce
-   - Expected vs actual behavior
+## Maintainers
 
-## 💡 Suggesting Features
-
-We love feature suggestions! Please:
-
-1. **Check existing issues and discussions**
-2. **Provide context** - what problem does this solve?
-3. **Be specific** about the proposed solution
-4. **Consider the scope** - does it fit the project's goals?
-
-## 🤝 Community Guidelines
-
-- Be respectful and constructive
-- Welcome newcomers and help them get started
-- Focus on what is best for the community
-- Show empathy towards other community members
-- Gracefully accept constructive criticism
-
-## 🔍 Where to Find Tasks
-
-- [Good First Issues](https://github.com/lfnovo/podcast-creator/labels/good%20first%20issue) - perfect for newcomers
-- [Help Wanted](https://github.com/lfnovo/podcast-creator/labels/help%20wanted) - issues where we need help
-- [Feature Requests](https://github.com/lfnovo/podcast-creator/labels/enhancement) - new features to implement
-
-## 📮 Getting Help
-
-If you need help:
-
-1. Check the [README](README.md) and documentation
-2. Look through [existing issues](https://github.com/lfnovo/podcast-creator/issues)
-3. Ask in the issue comments
-4. Be patient - maintainers have other responsibilities too
-
-## 🚀 Release Process
-
-### Version Numbering
-
-We follow [Semantic Versioning](https://semver.org/):
-- **MAJOR** version for incompatible API changes
-- **MINOR** version for backwards-compatible functionality additions  
-- **PATCH** version for backwards-compatible bug fixes
-
-### Creating a Release
-
-Releases are managed by maintainers. The process:
-
-1. **Update version in `pyproject.toml`**
-   ```bash
-   # Edit pyproject.toml and update version = "X.Y.Z"
-   ```
-
-2. **Update CHANGELOG** (if maintained)
-   - List all changes since last release
-   - Credit contributors
-
-3. **Create and push version tag**
-   ```bash
-   make tag
-   # This automatically creates and pushes a tag based on pyproject.toml version
-   ```
-
-4. **GitHub Release**
-   - GitHub Actions will automatically create a release when a tag is pushed
-   - Add release notes summarizing changes
-
-5. **PyPI Publishing**
-   - Package is automatically published to PyPI via GitHub Actions
-
-### Pre-release Checklist
-
-Before creating a release:
-- [ ] All tests pass (`make test`)
-- [ ] Code passes linting (`make lint` and `make ruff`)
-- [ ] Documentation is updated
-- [ ] Breaking changes are clearly documented
-- [ ] Version number follows semantic versioning
-
-## 🙏 Recognition
-
-Contributors will be:
-- Listed in our [Contributors](#) section
-- Mentioned in release notes for significant contributions
-- Given credit in relevant documentation
-
-## 📄 License
-
-By contributing, you agree that your contributions will be licensed under the same MIT License that covers this project.
-
----
-
-Thank you for contributing to Podcast Creator! Your efforts help make AI-powered podcast creation accessible to everyone. 🚀
+Release, labels and triage: [`.maintainer/`](.maintainer/README.md).
