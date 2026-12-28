@@ -11,17 +11,12 @@ from .nodes import (
     generate_outline_node,
     generate_transcript_node,
     route_audio_generation,
+    validate_run_settings,
 )
 from .language import resolve_language_name
 from .speakers import load_speaker_config
 from .episodes import load_episode_config
-from .defaults import (
-    DEFAULT_NUM_SEGMENTS,
-    get_tts_batch_size,
-    validate_audio_gap_ms,
-    validate_num_segments,
-)
-from .retry import get_retry_config
+from .defaults import DEFAULT_NUM_SEGMENTS
 from .state import PodcastState
 
 logger.info("Creating podcast generation graph")
@@ -85,7 +80,7 @@ async def create_podcast(
         briefing_suffix: Additional briefing text to append to profile default
         outline_config: Config dict passed to AIFactory.create_language() for outline
         transcript_config: Config dict passed to AIFactory.create_language() for transcript
-        retry_max_attempts: Max retry attempts for LLM calls (default 3, 1 disables the retries)
+        retry_max_attempts: Max attempts for each text and voice call (default 3, 1 disables the retries)
         retry_wait_multiplier: Exponential backoff multiplier in seconds (default 5, 0 disables the wait)
         language: Language code for podcast generation (e.g., 'pt', 'pt-BR', 'es')
         audio_gap_ms: Milliseconds of silence between dialogue turns (default 400, 0 disables)
@@ -142,18 +137,15 @@ async def create_podcast(
         raise ValueError("speaker_config is required (either directly or via episode_profile)")
     if not resolved_briefing:
         raise ValueError("briefing is required (either directly, via episode_profile, or with briefing_suffix)")
-    if audio_gap_ms is not None:
-        validate_audio_gap_ms(audio_gap_ms)
-    num_segments = validate_num_segments(num_segments)
-    # The steps read the retries and the batch size again, from the arguments
-    # or from the environment. Raise now for a value that they would reject.
-    get_retry_config(
+    # Raise now for a setting that a step would reject after the paid calls
+    num_segments = validate_run_settings(
+        num_segments,
         {
+            "audio_gap_ms": audio_gap_ms,
             "retry_max_attempts": retry_max_attempts,
             "retry_wait_multiplier": retry_wait_multiplier,
-        }
+        },
     )
-    get_tts_batch_size()
 
     # Resolve language code to name
     resolved_language = resolve_language_name(language) if language else None

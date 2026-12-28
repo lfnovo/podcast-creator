@@ -15,13 +15,6 @@ MAX_NUM_SEGMENTS = 10
 DEFAULT_TTS_BATCH_SIZE = 5
 
 
-def validate_audio_gap_ms(value: object) -> int:
-    """Return value if it is a non-negative int (bools excluded); raise ValueError otherwise."""
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ValueError(f"audio_gap_ms must be a non-negative integer, got {value!r}")
-    return value
-
-
 def validate_int(
     name: str, value: object, minimum: int, maximum: Optional[int] = None
 ) -> int:
@@ -43,6 +36,11 @@ def validate_int(
             accepted = f"an integer of at least {minimum}"
         raise ValueError(f"{name} must be {accepted}, got {value!r}")
     return value
+
+
+def validate_audio_gap_ms(value: object) -> int:
+    """Return value if it is a non-negative int (bools excluded); raise ValueError otherwise."""
+    return validate_int("audio_gap_ms", value, 0)
 
 
 def validate_num_segments(value: object) -> int:

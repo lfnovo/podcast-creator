@@ -1,7 +1,7 @@
 """
-Tests for num_segments, the retries and TTS_BATCH_SIZE in create_podcast:
-an explicit value is used or rejected, never replaced, and a wrong value
-raises before generation
+Tests for num_segments, the retries and TTS_BATCH_SIZE in create_podcast
+and in a run that starts at podcast_graph: an explicit value is used or
+rejected, never replaced, and a wrong value raises before generation
 """
 
 import asyncio
@@ -10,21 +10,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from podcast_creator.episodes import EpisodeProfile
-from podcast_creator.graph import create_podcast
+from podcast_creator.graph import create_podcast, graph
 from podcast_creator.retry import get_retry_config
-
-ENV_VARS = (
-    "PODCAST_RETRY_MAX_ATTEMPTS",
-    "PODCAST_RETRY_WAIT_MULTIPLIER",
-    "PODCAST_RETRY_WAIT_MAX",
-    "TTS_BATCH_SIZE",
-)
-
-
-@pytest.fixture(autouse=True)
-def _clean_env(monkeypatch):
-    for name in ENV_VARS:
-        monkeypatch.delenv(name, raising=False)
 
 
 def _create(output_dir, fake_graph, profile=None, **kwargs):
@@ -185,3 +172,82 @@ class TestEnvironment:
             "wait_multiplier": 0,
             "wait_max": 0,
         }
+
+
+class TestDirectGraphRun:
+    """A run that starts at podcast_graph skips create_podcast(), so the first step rejects what any step would"""
+
+    @pytest.mark.parametrize(
+        "env, state, configurable, name",
+        [
+            ({"TTS_BATCH_SIZE": "0"}, {}, {}, "TTS_BATCH_SIZE"),
+            ({"TTS_BATCH_SIZE": "abc"}, {}, {}, "TTS_BATCH_SIZE"),
+            ({}, {}, {"audio_gap_ms": -1}, "audio_gap_ms"),
+            ({}, {"num_segments": 0}, {}, "num_segments"),
+            ({}, {"num_segments": 11}, {}, "num_segments"),
+            ({}, {}, {"retry_max_attempts": 0}, "retry_max_attempts"),
+            ({}, {}, {"retry_wait_multiplier": -1}, "retry_wait_multiplier"),
+            ({}, {}, {"retry_wait_max": -1}, "retry_wait_max"),
+            ({"PODCAST_RETRY_MAX_ATTEMPTS": "0"}, {}, {}, "PODCAST_RETRY_MAX_ATTEMPTS"),
+            ({"PODCAST_RETRY_WAIT_MAX": "abc"}, {}, {}, "PODCAST_RETRY_WAIT_MAX"),
+        ],
+    )
+    def test_invalid_setting_rejected_before_a_model_is_created(
+        self, tmp_path, monkeypatch, env, state, configurable, name
+    ):
+        for variable, value in env.items():
+            monkeypatch.setenv(variable, value)
+
+        initial_state = {
+            "content": "content",
+            "briefing": "briefing",
+            "num_segments": 3,
+            "language": None,
+            "outline": None,
+            "transcript": [],
+            "audio_clips": [],
+            "final_output_file_path": None,
+            "output_dir": tmp_path,
+            "episode_name": "episode",
+            "speaker_profile": MagicMock(speakers=[]),
+            "json_mode_models": [],
+            **state,
+        }
+        text_model = MagicMock()
+        text_model.ainvoke = AsyncMock()
+
+        with patch("podcast_creator.nodes.AIFactory") as mock_factory:
+            mock_factory.create_language.return_value.to_langchain.return_value = text_model
+            with pytest.raises(ValueError, match=name):
+                asyncio.run(
+                    graph.ainvoke(initial_state, config={"configurable": configurable})
+                )
+
+        mock_factory.create_language.assert_not_called()
+        mock_factory.create_text_to_speech.assert_not_called()
+        text_model.ainvoke.assert_not_called()
+        assert list(tmp_path.iterdir()) == []
+
+    @pytest.mark.parametrize("state", [{"num_segments": None}, {}])
+    def test_default_segments_without_a_value_in_the_state(self, tmp_path, state):
+        """None, or no key at all, means "not given": the outline is asked for the default"""
+        initial_state = {
+            "content": "content",
+            "briefing": "briefing",
+            "language": None,
+            "speaker_profile": MagicMock(speakers=[]),
+            "json_mode_models": [],
+            **state,
+        }
+        text_model = MagicMock()
+        text_model.ainvoke = AsyncMock(side_effect=ValueError("stop after the outline prompt"))
+
+        with patch("podcast_creator.nodes.AIFactory") as mock_factory, patch(
+            "podcast_creator.nodes.get_outline_prompter"
+        ) as mock_prompter:
+            mock_factory.create_language.return_value.to_langchain.return_value = text_model
+            mock_prompter.return_value.render.return_value = "prompt"
+            with pytest.raises(ValueError, match="stop after the outline prompt"):
+                asyncio.run(graph.ainvoke(initial_state, config={"configurable": {}}))
+
+        assert mock_prompter.return_value.render.call_args[0][0]["num_segments"] == 3

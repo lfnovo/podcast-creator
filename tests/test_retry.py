@@ -55,15 +55,6 @@ class TestGetRetryConfig:
 class TestExplicitRetryValues:
     """Only None means "not given": a 0 is used or rejected, never replaced."""
 
-    @pytest.fixture(autouse=True)
-    def _clean_env(self, monkeypatch):
-        for name in (
-            "PODCAST_RETRY_MAX_ATTEMPTS",
-            "PODCAST_RETRY_WAIT_MULTIPLIER",
-            "PODCAST_RETRY_WAIT_MAX",
-        ):
-            monkeypatch.delenv(name, raising=False)
-
     def test_zero_wait_in_configurable_is_used(self):
         cfg = get_retry_config({"retry_wait_multiplier": 0, "retry_wait_max": 0})
         assert cfg == {

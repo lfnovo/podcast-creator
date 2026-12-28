@@ -916,7 +916,7 @@ class TestOptionsCheckedInTheSteps:
 
         _setup_language_mocks(mock_factory, mock_prompter, mock_parser)
 
-        for value in (0, -1, 11, 1.5, True, None):
+        for value in (0, -1, 11, 1.5, True, "3"):
             state = {
                 "briefing": "test",
                 "num_segments": value,
@@ -950,6 +950,141 @@ class TestOptionsCheckedInTheSteps:
 
             render_data = mock_prompter.return_value.render.call_args[0][0]
             assert render_data["num_segments"] == value
+
+    @patch("podcast_creator.nodes.AIFactory")
+    @patch("podcast_creator.nodes.get_outline_prompter")
+    @patch("podcast_creator.nodes.outline_parser")
+    def test_outline_uses_the_default_without_num_segments(
+        self, mock_parser, mock_prompter, mock_factory
+    ):
+        """None, or no key at all, means "not given": the prompt gets the default of 3"""
+        _setup_language_mocks(mock_factory, mock_prompter, mock_parser)
+
+        for num_segments in ({"num_segments": None}, {}):
+            state = {
+                "briefing": "test",
+                "content": "content",
+                "speaker_profile": MagicMock(speakers=[]),
+                **num_segments,
+            }
+
+            asyncio.run(generate_outline_node(state, {"configurable": {}}))
+
+            render_data = mock_prompter.return_value.render.call_args[0][0]
+            assert render_data["num_segments"] == 3
+
+    @patch("podcast_creator.nodes.AIFactory")
+    @patch("podcast_creator.nodes.get_outline_prompter")
+    @patch("podcast_creator.nodes.outline_parser")
+    def test_outline_rejects_invalid_retry_settings_before_the_model(
+        self, mock_parser, mock_prompter, mock_factory
+    ):
+        """The retry settings are checked before the model is created, not only before it is called"""
+        import os
+
+        import pytest
+
+        _setup_language_mocks(mock_factory, mock_prompter, mock_parser)
+
+        state = {
+            "briefing": "test",
+            "num_segments": 3,
+            "content": "content",
+            "speaker_profile": MagicMock(speakers=[]),
+        }
+
+        for option, value in (
+            ("retry_max_attempts", 0),
+            ("retry_wait_multiplier", -1),
+            ("retry_wait_max", 1.5),
+        ):
+            with pytest.raises(ValueError, match=option):
+                asyncio.run(generate_outline_node(state, {"configurable": {option: value}}))
+
+        with patch.dict(os.environ, {"PODCAST_RETRY_MAX_ATTEMPTS": "0"}):
+            with pytest.raises(ValueError, match="PODCAST_RETRY_MAX_ATTEMPTS"):
+                asyncio.run(generate_outline_node(state, {"configurable": {}}))
+
+        mock_factory.create_language.assert_not_called()
+
+    @patch("podcast_creator.nodes.AIFactory")
+    @patch("podcast_creator.nodes.get_outline_prompter")
+    @patch("podcast_creator.nodes.outline_parser")
+    def test_outline_rejects_invalid_batch_size(
+        self, mock_parser, mock_prompter, mock_factory
+    ):
+        """The first step rejects a TTS_BATCH_SIZE that the audio step would reject after the paid calls"""
+        import os
+
+        import pytest
+
+        _setup_language_mocks(mock_factory, mock_prompter, mock_parser)
+
+        state = {
+            "briefing": "test",
+            "num_segments": 3,
+            "content": "content",
+            "speaker_profile": MagicMock(speakers=[]),
+        }
+
+        for value in ("0", "-2", "abc", "", "1.5"):
+            with patch.dict(os.environ, {"TTS_BATCH_SIZE": value}):
+                with pytest.raises(ValueError, match="TTS_BATCH_SIZE"):
+                    asyncio.run(generate_outline_node(state, {"configurable": {}}))
+
+        mock_factory.create_language.assert_not_called()
+
+    @patch("podcast_creator.nodes.AIFactory")
+    @patch("podcast_creator.nodes.get_outline_prompter")
+    @patch("podcast_creator.nodes.outline_parser")
+    def test_outline_rejects_invalid_audio_gap(
+        self, mock_parser, mock_prompter, mock_factory
+    ):
+        """The first step rejects an audio_gap_ms that the last step would reject after the paid calls"""
+        import pytest
+
+        _setup_language_mocks(mock_factory, mock_prompter, mock_parser)
+
+        state = {
+            "briefing": "test",
+            "num_segments": 3,
+            "content": "content",
+            "speaker_profile": MagicMock(speakers=[]),
+        }
+
+        for value in (-1, 1.5, True, "400"):
+            config = {"configurable": {"audio_gap_ms": value}}
+            with pytest.raises(ValueError, match="audio_gap_ms"):
+                asyncio.run(generate_outline_node(state, config))
+
+        mock_factory.create_language.assert_not_called()
+
+    @patch("podcast_creator.nodes.AIFactory")
+    @patch("podcast_creator.nodes.get_outline_prompter")
+    @patch("podcast_creator.nodes.outline_parser")
+    def test_outline_accepts_valid_settings_of_later_steps(
+        self, mock_parser, mock_prompter, mock_factory
+    ):
+        """A pause of 0, no pause at all and a batch size of 1 do not stop the first step"""
+        import os
+
+        _setup_language_mocks(mock_factory, mock_prompter, mock_parser)
+
+        state = {
+            "briefing": "test",
+            "num_segments": 3,
+            "content": "content",
+            "speaker_profile": MagicMock(speakers=[]),
+        }
+
+        with patch.dict(os.environ, {"TTS_BATCH_SIZE": "1"}):
+            for configurable in ({"audio_gap_ms": 0}, {"audio_gap_ms": None}, {}):
+                result = asyncio.run(
+                    generate_outline_node(state, {"configurable": configurable})
+                )
+                assert "outline" in result
+
+        assert mock_factory.create_language.call_count == 3
 
     @patch("podcast_creator.nodes.generate_single_audio_clip", new_callable=AsyncMock)
     @patch("podcast_creator.nodes.asyncio.sleep", new_callable=AsyncMock)
