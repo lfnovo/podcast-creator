@@ -644,7 +644,7 @@ PODCAST_RETRY_WAIT_MULTIPLIER=5    # Backoff multiplier in seconds (default: 5)
 PODCAST_RETRY_WAIT_MAX=30          # Max wait between retries in seconds (default: 30)
 ```
 
-You can also configure retries programmatically for LLM calls (outline and transcript generation):
+You can also configure retries programmatically. The arguments apply to the LLM calls (outline and transcript generation) and to the TTS calls:
 
 ```python
 result = await create_podcast(
@@ -659,7 +659,7 @@ result = await create_podcast(
 
 To disable retries entirely, set `PODCAST_RETRY_MAX_ATTEMPTS=1`. To retry without waiting, set the multiplier to `0`.
 
-The attempts must be an integer of at least `1`, and the waits an integer of `0` or more. A wait of `0` is used as given, and is not replaced by the default. Any other value raises a `ValueError` that names the argument or the variable when `create_podcast()` starts, before any provider is called.
+The attempts must be an integer of at least `1`, and the waits an integer of `0` or more. A wait of `0` is used as given, and is not replaced by the default. Any other value raises a `ValueError` that names the argument or the variable when `create_podcast()` starts, before any provider is called. An argument wins over its variable, which is then not read.
 
 ### 📏 LLM Output Limits
 
