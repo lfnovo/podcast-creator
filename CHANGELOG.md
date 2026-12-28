@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `create_podcast()` no longer replaces an explicit `0` by the default: `num_segments`, `retry_max_attempts`, `retry_wait_multiplier` and the `PODCAST_RETRY_*` variables are used as given, so a wait of `0` now means no wait. A value that makes no sense (segments outside 1 to 10, fewer than 1 attempt, a negative wait, an invalid `TTS_BATCH_SIZE`) raises a `ValueError` that names the argument or the variable, before any provider is called (#61)
+
+### Changed
+- **Breaking for callers that relied on the old conversion:** `num_segments` above 10 is rejected instead of going to the prompt, and the retry settings must be integers, so a float or a numeric text is rejected instead of being truncated or converted (#61)
+
 ## [0.13.1] - 2026-10-04
 
 ### Fixed

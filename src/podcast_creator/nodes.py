@@ -1,5 +1,4 @@
 import asyncio
-import os
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -18,7 +17,12 @@ from .core import (
     get_transcript_prompter,
     outline_parser,
 )
-from .defaults import DEFAULT_AUDIO_GAP_MS, validate_audio_gap_ms
+from .defaults import (
+    DEFAULT_AUDIO_GAP_MS,
+    get_tts_batch_size,
+    validate_audio_gap_ms,
+    validate_num_segments,
+)
 from .retry import create_retry_decorator, get_retry_config
 from .state import PodcastState
 
@@ -131,6 +135,9 @@ async def generate_outline_node(state: PodcastState, config: RunnableConfig) -> 
     """Generate podcast outline from content and briefing"""
     logger.info("Starting outline generation")
 
+    # create_podcast() checks it too; a run that starts at the graph arrives here unchecked
+    num_segments = validate_num_segments(state["num_segments"])
+
     configurable = config.get("configurable", {})
     outline_provider = configurable.get("outline_provider", "openai")
     outline_model_name = configurable.get("outline_model", "gpt-4o-mini")
@@ -162,7 +169,7 @@ async def generate_outline_node(state: PodcastState, config: RunnableConfig) -> 
     outline_prompt_text = outline_prompt.render(
         {
             "briefing": state["briefing"],
-            "num_segments": state["num_segments"],
+            "num_segments": num_segments,
             "context": state["content"],
             "speakers": state["speaker_profile"].speakers
             if state["speaker_profile"]
@@ -279,7 +286,7 @@ async def generate_all_audio_node(state: PodcastState, config: RunnableConfig) -
     total_segments = len(transcript)
 
     # Get batch size from environment variable, default to 5
-    batch_size = int(os.getenv("TTS_BATCH_SIZE", "5"))
+    batch_size = get_tts_batch_size()
     logger.info(f"Using TTS batch size: {batch_size}")
 
     assert state.get("speaker_profile") is not None, "speaker_profile must be provided"

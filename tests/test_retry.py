@@ -52,6 +52,113 @@ class TestGetRetryConfig:
         assert cfg["max_attempts"] == DEFAULT_MAX_ATTEMPTS
 
 
+class TestExplicitRetryValues:
+    """Only None means "not given": a 0 is used or rejected, never replaced."""
+
+    @pytest.fixture(autouse=True)
+    def _clean_env(self, monkeypatch):
+        for name in (
+            "PODCAST_RETRY_MAX_ATTEMPTS",
+            "PODCAST_RETRY_WAIT_MULTIPLIER",
+            "PODCAST_RETRY_WAIT_MAX",
+        ):
+            monkeypatch.delenv(name, raising=False)
+
+    def test_zero_wait_in_configurable_is_used(self):
+        cfg = get_retry_config({"retry_wait_multiplier": 0, "retry_wait_max": 0})
+        assert cfg == {
+            "max_attempts": DEFAULT_MAX_ATTEMPTS,
+            "wait_multiplier": 0,
+            "wait_max": 0,
+        }
+
+    def test_zero_wait_in_env_is_used(self, monkeypatch):
+        monkeypatch.setenv("PODCAST_RETRY_WAIT_MULTIPLIER", "0")
+        monkeypatch.setenv("PODCAST_RETRY_WAIT_MAX", "0")
+        cfg = get_retry_config()
+        assert cfg == {
+            "max_attempts": DEFAULT_MAX_ATTEMPTS,
+            "wait_multiplier": 0,
+            "wait_max": 0,
+        }
+
+    def test_zero_wait_in_configurable_wins_over_env(self, monkeypatch):
+        monkeypatch.setenv("PODCAST_RETRY_WAIT_MULTIPLIER", "7")
+        cfg = get_retry_config({"retry_wait_multiplier": 0})
+        assert cfg["wait_multiplier"] == 0
+
+    def test_none_in_configurable_takes_env_then_default(self, monkeypatch):
+        monkeypatch.setenv("PODCAST_RETRY_MAX_ATTEMPTS", "7")
+        cfg = get_retry_config(
+            {"retry_max_attempts": None, "retry_wait_multiplier": None}
+        )
+        assert cfg == {
+            "max_attempts": 7,
+            "wait_multiplier": DEFAULT_WAIT_MULTIPLIER,
+            "wait_max": DEFAULT_WAIT_MAX,
+        }
+
+    def test_one_attempt_is_valid(self, monkeypatch):
+        assert get_retry_config({"retry_max_attempts": 1})["max_attempts"] == 1
+        monkeypatch.setenv("PODCAST_RETRY_MAX_ATTEMPTS", "1")
+        assert get_retry_config()["max_attempts"] == 1
+
+    @pytest.mark.parametrize(
+        "option, value",
+        [
+            ("retry_max_attempts", 0),
+            ("retry_max_attempts", -1),
+            ("retry_max_attempts", 1.5),
+            ("retry_max_attempts", True),
+            ("retry_max_attempts", "3"),
+            ("retry_wait_multiplier", -1),
+            ("retry_wait_multiplier", 1.5),
+            ("retry_wait_multiplier", False),
+            ("retry_wait_max", -1),
+            ("retry_wait_max", "30"),
+        ],
+    )
+    def test_invalid_configurable_value_names_the_option(self, option, value):
+        with pytest.raises(ValueError, match=option):
+            get_retry_config({option: value})
+
+    @pytest.mark.parametrize(
+        "variable, value",
+        [
+            ("PODCAST_RETRY_MAX_ATTEMPTS", "0"),
+            ("PODCAST_RETRY_MAX_ATTEMPTS", "-1"),
+            ("PODCAST_RETRY_MAX_ATTEMPTS", "abc"),
+            ("PODCAST_RETRY_MAX_ATTEMPTS", ""),
+            ("PODCAST_RETRY_WAIT_MULTIPLIER", "-1"),
+            ("PODCAST_RETRY_WAIT_MULTIPLIER", "1.5"),
+            ("PODCAST_RETRY_WAIT_MAX", "-1"),
+            ("PODCAST_RETRY_WAIT_MAX", "abc"),
+        ],
+    )
+    def test_invalid_env_value_names_the_variable(self, monkeypatch, variable, value):
+        monkeypatch.setenv(variable, value)
+        with pytest.raises(ValueError, match=variable):
+            get_retry_config()
+
+    def test_zero_wait_does_not_pause_between_attempts(self):
+        """The decorator built from the settings waits 0 seconds, not the default."""
+        call_count = 0
+
+        @create_retry_decorator(**get_retry_config({"retry_wait_multiplier": 0}))
+        def flaky():
+            nonlocal call_count
+            call_count += 1
+            if call_count < 3:
+                raise RuntimeError("transient failure")
+            return "ok"
+
+        with patch("time.sleep") as mock_sleep:
+            assert flaky() == "ok"
+
+        assert call_count == 3
+        assert [call.args[0] for call in mock_sleep.call_args_list] == [0, 0]
+
+
 class TestCreateRetryDecorator:
     """Tests for create_retry_decorator()"""
 

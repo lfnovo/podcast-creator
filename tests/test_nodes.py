@@ -878,6 +878,154 @@ class TestTtsRetry:
         assert mock_tts.agenerate_speech.call_count == 2
 
 
+class TestOptionsCheckedInTheSteps:
+    """A run that starts at podcast_graph skips create_podcast(), so each step checks what it reads"""
+
+    def _make_audio_state(self, clips):
+        from podcast_creator.speakers import Speaker, SpeakerProfile
+
+        profile = SpeakerProfile(
+            tts_provider="openai",
+            tts_model="tts-1",
+            speakers=[
+                Speaker(name="Alice", voice_id="v1", backstory="b", personality="p")
+            ],
+        )
+
+        transcript = []
+        for _ in range(clips):
+            d = MagicMock()
+            d.speaker = "Alice"
+            d.dialogue = "Hello"
+            transcript.append(d)
+
+        return {
+            "transcript": transcript,
+            "output_dir": Path("/tmp/test_output"),
+            "speaker_profile": profile,
+        }
+
+    @patch("podcast_creator.nodes.AIFactory")
+    @patch("podcast_creator.nodes.get_outline_prompter")
+    @patch("podcast_creator.nodes.outline_parser")
+    def test_outline_rejects_invalid_num_segments(
+        self, mock_parser, mock_prompter, mock_factory
+    ):
+        """A number of segments outside 1 to 10 raises before the model is created"""
+        import pytest
+
+        _setup_language_mocks(mock_factory, mock_prompter, mock_parser)
+
+        for value in (0, -1, 11, 1.5, True, None):
+            state = {
+                "briefing": "test",
+                "num_segments": value,
+                "content": "content",
+                "speaker_profile": MagicMock(speakers=[]),
+            }
+
+            with pytest.raises(ValueError, match="num_segments"):
+                asyncio.run(generate_outline_node(state, {"configurable": {}}))
+
+        mock_factory.create_language.assert_not_called()
+
+    @patch("podcast_creator.nodes.AIFactory")
+    @patch("podcast_creator.nodes.get_outline_prompter")
+    @patch("podcast_creator.nodes.outline_parser")
+    def test_outline_accepts_the_limits_of_num_segments(
+        self, mock_parser, mock_prompter, mock_factory
+    ):
+        """1 and 10 segments reach the prompt"""
+        _setup_language_mocks(mock_factory, mock_prompter, mock_parser)
+
+        for value in (1, 10):
+            state = {
+                "briefing": "test",
+                "num_segments": value,
+                "content": "content",
+                "speaker_profile": MagicMock(speakers=[]),
+            }
+
+            asyncio.run(generate_outline_node(state, {"configurable": {}}))
+
+            render_data = mock_prompter.return_value.render.call_args[0][0]
+            assert render_data["num_segments"] == value
+
+    @patch("podcast_creator.nodes.generate_single_audio_clip", new_callable=AsyncMock)
+    @patch("podcast_creator.nodes.asyncio.sleep", new_callable=AsyncMock)
+    def test_audio_rejects_invalid_batch_size(self, mock_sleep, mock_gen_clip):
+        """A TTS_BATCH_SIZE that is not an integer of at least 1 raises before the first clip"""
+        import os
+
+        import pytest
+
+        from podcast_creator.nodes import generate_all_audio_node
+
+        for value in ("0", "-2", "abc", "", "1.5"):
+            with patch.dict(os.environ, {"TTS_BATCH_SIZE": value}):
+                with pytest.raises(ValueError, match="TTS_BATCH_SIZE"):
+                    asyncio.run(
+                        generate_all_audio_node(
+                            self._make_audio_state(3), {"configurable": {}}
+                        )
+                    )
+
+        mock_gen_clip.assert_not_called()
+
+    @patch("podcast_creator.nodes.generate_single_audio_clip", new_callable=AsyncMock)
+    @patch("podcast_creator.nodes.asyncio.sleep", new_callable=AsyncMock)
+    def test_audio_uses_the_batch_size(self, mock_sleep, mock_gen_clip):
+        """3 clips in batches of 2 are two batches, with one pause between them"""
+        import os
+
+        from podcast_creator.nodes import generate_all_audio_node
+
+        mock_gen_clip.return_value = Path("/tmp/clip.mp3")
+
+        with patch.dict(os.environ, {"TTS_BATCH_SIZE": "2"}):
+            result = asyncio.run(
+                generate_all_audio_node(self._make_audio_state(3), {"configurable": {}})
+            )
+
+        assert len(result["audio_clips"]) == 3
+        assert mock_sleep.await_count == 1
+
+    @patch("podcast_creator.nodes.AIFactory")
+    @patch("podcast_creator.nodes.asyncio.sleep", new_callable=AsyncMock)
+    def test_audio_uses_a_zero_wait_between_attempts(self, mock_sleep, mock_factory):
+        """retry_wait_multiplier=0 in configurable is used, not replaced by the default"""
+        from podcast_creator.nodes import generate_all_audio_node
+
+        mock_tts = MagicMock()
+        mock_tts.agenerate_speech = AsyncMock(
+            side_effect=[RuntimeError("connection reset"), RuntimeError("timeout"), None]
+        )
+        mock_factory.create_text_to_speech.return_value = mock_tts
+
+        config = {"configurable": {"retry_wait_multiplier": 0}}
+
+        with patch("pathlib.Path.mkdir"):
+            asyncio.run(generate_all_audio_node(self._make_audio_state(1), config))
+
+        assert mock_tts.agenerate_speech.call_count == 3
+        assert [call.args[0] for call in mock_sleep.await_args_list] == [0, 0]
+
+    @patch("podcast_creator.nodes.generate_single_audio_clip", new_callable=AsyncMock)
+    @patch("podcast_creator.nodes.asyncio.sleep", new_callable=AsyncMock)
+    def test_audio_rejects_invalid_retry_settings(self, mock_sleep, mock_gen_clip):
+        """Zero attempts in configurable raise before the first clip, and are not replaced"""
+        import pytest
+
+        from podcast_creator.nodes import generate_all_audio_node
+
+        config = {"configurable": {"retry_max_attempts": 0}}
+
+        with pytest.raises(ValueError, match="retry_max_attempts"):
+            asyncio.run(generate_all_audio_node(self._make_audio_state(1), config))
+
+        mock_gen_clip.assert_not_called()
+
+
 if __name__ == "__main__":
     import pytest
     pytest.main([__file__, "-v"])
