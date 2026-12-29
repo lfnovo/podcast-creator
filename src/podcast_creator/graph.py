@@ -75,7 +75,7 @@ async def create_podcast(
         outline_model: Model for outline generation
         transcript_provider: Provider for transcript generation
         transcript_model: Model for transcript generation
-        num_segments: Number of podcast segments, from 1 to 10 (default 3)
+        num_segments: Number of podcast segments, from 1 to 20 (default 3)
         episode_profile: Episode profile name to use for defaults
         briefing_suffix: Additional briefing text to append to profile default
         outline_config: Config dict passed to AIFactory.create_language() for outline

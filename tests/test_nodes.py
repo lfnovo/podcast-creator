@@ -911,12 +911,12 @@ class TestOptionsCheckedInTheSteps:
     def test_outline_rejects_invalid_num_segments(
         self, mock_parser, mock_prompter, mock_factory
     ):
-        """A number of segments outside 1 to 10 raises before the model is created"""
+        """A number of segments outside 1 to 20 raises before the model is created"""
         import pytest
 
         _setup_language_mocks(mock_factory, mock_prompter, mock_parser)
 
-        for value in (0, -1, 11, 1.5, True, "3"):
+        for value in (0, -1, 21, 1.5, "abc"):
             state = {
                 "briefing": "test",
                 "num_segments": value,
@@ -935,10 +935,10 @@ class TestOptionsCheckedInTheSteps:
     def test_outline_accepts_the_limits_of_num_segments(
         self, mock_parser, mock_prompter, mock_factory
     ):
-        """1 and 10 segments reach the prompt"""
+        """1 and 20 segments reach the prompt, and a numeric text as an integer"""
         _setup_language_mocks(mock_factory, mock_prompter, mock_parser)
 
-        for value in (1, 10):
+        for value, expected in ((1, 1), (20, 20), ("3", 3)):
             state = {
                 "briefing": "test",
                 "num_segments": value,
@@ -949,7 +949,7 @@ class TestOptionsCheckedInTheSteps:
             asyncio.run(generate_outline_node(state, {"configurable": {}}))
 
             render_data = mock_prompter.return_value.render.call_args[0][0]
-            assert render_data["num_segments"] == value
+            assert render_data["num_segments"] == expected
 
     @patch("podcast_creator.nodes.AIFactory")
     @patch("podcast_creator.nodes.get_outline_prompter")
@@ -996,7 +996,7 @@ class TestOptionsCheckedInTheSteps:
         for option, value in (
             ("retry_max_attempts", 0),
             ("retry_wait_multiplier", -1),
-            ("retry_wait_max", 1.5),
+            ("retry_wait_max", "abc"),
         ):
             with pytest.raises(ValueError, match=option):
                 asyncio.run(generate_outline_node(state, {"configurable": {option: value}}))

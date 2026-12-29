@@ -77,12 +77,21 @@ class TestNumSegments:
         state, _ = _run(tmp_path)
         assert state["num_segments"] == 3
 
-    @pytest.mark.parametrize("value", [1, 10])
+    @pytest.mark.parametrize("value", [1, 20])
     def test_limits_are_accepted(self, tmp_path, value):
         state, _ = _run(tmp_path, num_segments=value)
         assert state["num_segments"] == value
 
-    @pytest.mark.parametrize("value", [0, -1, 11, 1.5, True, False, "3"])
+    @pytest.mark.parametrize("value", ["3", 3.0])
+    def test_whole_number_is_converted_as_in_the_profile(self, tmp_path, value):
+        state, _ = _run(tmp_path, num_segments=value)
+        assert state["num_segments"] == 3
+        assert type(state["num_segments"]) is int
+        assert _profile(num_segments=value).num_segments == 3
+
+    @pytest.mark.parametrize(
+        "value", [0, -1, 21, "21", 2.5, 20.5, False, "", "abc", [], float("nan"), float("inf")]
+    )
     def test_invalid_argument_rejected_before_generation(self, tmp_path, value):
         _assert_rejected(tmp_path, "num_segments", num_segments=value)
 
@@ -124,13 +133,14 @@ class TestRetryArguments:
         [
             ("retry_max_attempts", 0),
             ("retry_max_attempts", -1),
-            ("retry_max_attempts", 1.5),
-            ("retry_max_attempts", True),
-            ("retry_max_attempts", "3"),
+            ("retry_max_attempts", False),
+            ("retry_max_attempts", "0"),
+            ("retry_max_attempts", 0.5),
+            ("retry_max_attempts", "abc"),
             ("retry_wait_multiplier", -1),
-            ("retry_wait_multiplier", 1.5),
-            ("retry_wait_multiplier", False),
-            ("retry_wait_multiplier", "5"),
+            ("retry_wait_multiplier", "-1"),
+            ("retry_wait_multiplier", ""),
+            ("retry_wait_multiplier", float("inf")),
         ],
     )
     def test_invalid_argument_rejected_before_generation(self, tmp_path, option, value):
@@ -184,7 +194,7 @@ class TestDirectGraphRun:
             ({"TTS_BATCH_SIZE": "abc"}, {}, {}, "TTS_BATCH_SIZE"),
             ({}, {}, {"audio_gap_ms": -1}, "audio_gap_ms"),
             ({}, {"num_segments": 0}, {}, "num_segments"),
-            ({}, {"num_segments": 11}, {}, "num_segments"),
+            ({}, {"num_segments": 21}, {}, "num_segments"),
             ({}, {}, {"retry_max_attempts": 0}, "retry_max_attempts"),
             ({}, {}, {"retry_wait_multiplier": -1}, "retry_wait_multiplier"),
             ({}, {}, {"retry_wait_max": -1}, "retry_wait_max"),

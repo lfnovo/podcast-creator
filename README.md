@@ -168,7 +168,7 @@ result = await create_podcast(
     content="Your content...",
     episode_profile="solo_expert",
     outline_model="gpt-4o",  # Override default
-    num_segments=5,          # Override default (1 to 10)
+    num_segments=5,          # Override default (1 to 20)
     episode_name="my_podcast",
     output_dir="output/my_podcast"
 )
@@ -659,7 +659,7 @@ result = await create_podcast(
 
 To disable retries entirely, set `PODCAST_RETRY_MAX_ATTEMPTS=1`. To retry without waiting, set the multiplier to `0`.
 
-The attempts must be an integer of at least `1`, and the waits an integer of `0` or more. A wait of `0` is used as given, and is not replaced by the default. Any other value raises a `ValueError` that names the argument or the variable when `create_podcast()` starts, before any provider is called. An argument wins over its variable, which is then not read.
+The attempts must be at least `1`, and the waits `0` or more. In an argument, a numeric text is converted and a fraction is cut: `"5"` is used as `5`, and `1.5` as `1`. A wait of `0` is used as given, and is not replaced by the default. Any other value raises a `ValueError` that names the argument or the variable when `create_podcast()` starts, before any provider is called. An argument wins over its variable, which is then not read.
 
 ### 📏 LLM Output Limits
 

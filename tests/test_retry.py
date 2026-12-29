@@ -89,6 +89,13 @@ class TestExplicitRetryValues:
             "wait_max": DEFAULT_WAIT_MAX,
         }
 
+    def test_numeric_text_and_fractions_are_converted(self):
+        """These values worked before the limits were checked, and still do"""
+        cfg = get_retry_config(
+            {"retry_max_attempts": "5", "retry_wait_multiplier": 1.5, "retry_wait_max": "30"}
+        )
+        assert cfg == {"max_attempts": 5, "wait_multiplier": 1, "wait_max": 30}
+
     def test_one_attempt_is_valid(self, monkeypatch):
         assert get_retry_config({"retry_max_attempts": 1})["max_attempts"] == 1
         monkeypatch.setenv("PODCAST_RETRY_MAX_ATTEMPTS", "1")
@@ -99,14 +106,14 @@ class TestExplicitRetryValues:
         [
             ("retry_max_attempts", 0),
             ("retry_max_attempts", -1),
-            ("retry_max_attempts", 1.5),
-            ("retry_max_attempts", True),
-            ("retry_max_attempts", "3"),
+            ("retry_max_attempts", False),
+            ("retry_max_attempts", "0"),
+            ("retry_max_attempts", 0.5),
+            ("retry_max_attempts", "abc"),
             ("retry_wait_multiplier", -1),
-            ("retry_wait_multiplier", 1.5),
-            ("retry_wait_multiplier", False),
+            ("retry_wait_multiplier", ""),
             ("retry_wait_max", -1),
-            ("retry_wait_max", "30"),
+            ("retry_wait_max", float("nan")),
         ],
     )
     def test_invalid_configurable_value_names_the_option(self, option, value):

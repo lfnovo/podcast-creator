@@ -9,7 +9,7 @@ from tenacity import (
 )
 from tenacity import RetryCallState
 
-from .defaults import int_from_env, validate_int
+from .defaults import convert_int, int_from_env
 
 DEFAULT_MAX_ATTEMPTS = 3
 DEFAULT_WAIT_MULTIPLIER = 5
@@ -51,8 +51,8 @@ def get_retry_config(configurable: Optional[Dict[str, Any]] = None) -> Dict[str,
     a ``0`` is used where it is valid and never replaced by the next source.
 
     Raises:
-        ValueError: a value is not an integer, there is less than one attempt, or
-            a wait is negative. The error names the option or the variable.
+        ValueError: int() cannot convert a value, there is less than one attempt,
+            or a wait is negative. The error names the option or the variable.
     """
     configurable = configurable or {}
 
@@ -60,7 +60,7 @@ def get_retry_config(configurable: Optional[Dict[str, Any]] = None) -> Dict[str,
     for key, option, env_var, default, minimum in _RETRY_SETTINGS:
         value = configurable.get(option)
         if value is not None:
-            retry_config[key] = validate_int(option, value, minimum)
+            retry_config[key] = convert_int(option, value, minimum)
             continue
         env_value = int_from_env(env_var, minimum)
         retry_config[key] = env_value if env_value is not None else default

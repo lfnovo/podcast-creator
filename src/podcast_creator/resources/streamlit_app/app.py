@@ -16,6 +16,8 @@ from pathlib import Path  # noqa: E402
 # Add the parent directory to the path to import podcast_creator
 sys.path.append(str(Path(__file__).parent.parent))
 
+from podcast_creator.defaults import MAX_NUM_SEGMENTS, MIN_NUM_SEGMENTS  # type: ignore[import-untyped]  # noqa: E402
+
 # Import utilities
 from utils import EpisodeManager, ProfileManager, ContentExtractor, run_async_in_streamlit, ErrorHandler, VoiceProvider, ProviderChecker  # noqa: E402
 
@@ -772,7 +774,7 @@ def show_episode_profiles_page():
                     key="new_episode_transcript_model"
                 )
             
-            num_segments = st.slider("Number of Segments:", 1, 10, 4, key="new_episode_segments")
+            num_segments = st.slider("Number of Segments:", MIN_NUM_SEGMENTS, MAX_NUM_SEGMENTS, 4, key="new_episode_segments")
 
             language = st.text_input(
                 "Language:",
@@ -921,7 +923,7 @@ def show_episode_profiles_page():
                 
                 num_segments = st.slider(
                     "Number of Segments:",
-                    1, 10,
+                    MIN_NUM_SEGMENTS, MAX_NUM_SEGMENTS,
                     value=edit_profile_data.get('num_segments', 4),
                     key="edit_episode_segments"
                 )
@@ -1285,7 +1287,7 @@ def show_generate_podcast_page():
                     
                     num_segments = st.slider(
                         "Number of Segments:",
-                        1, 10,
+                        MIN_NUM_SEGMENTS, MAX_NUM_SEGMENTS,
                         value=profile_data.get('num_segments', 4)
                     )
                     
