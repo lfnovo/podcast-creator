@@ -1,0 +1,43 @@
+src/podcast_creator/defaults.py
+  s_be6830eaa46202::t_ce13f8963d1c34 4,12,18-19,21,26-30,38,43-45,48-56,62,67
+  s_be6830eaa46202::t_650c7d331c0a0f 25
+tests/test_graph_options.py
+  s_be6830eaa46202::t_ce13f8963d1c34 80,85-94,136-139,141-143,197
+src/podcast_creator/resources/streamlit_app/utils/profile_manager.py
+  s_be6830eaa46202::t_a3c4a8e547ad75 13
+  s_be6830eaa46202::t_ce13f8963d1c34 14,416-419
+tests/test_nodes.py
+  s_be6830eaa46202::t_ce13f8963d1c34 914,919,938,941,952,999
+tests/test_retry.py
+  s_be6830eaa46202::t_ce13f8963d1c34 92-98,109-112,114,116
+CHANGELOG.md
+  s_be6830eaa46202::t_ce13f8963d1c34 11,15-16
+src/podcast_creator/resources/streamlit_app/app.py
+  s_be6830eaa46202::t_ce13f8963d1c34 20,777,926,1290
+  s_be6830eaa46202::t_a3c4a8e547ad75 19
+tests/test_episodes.py
+  s_be6830eaa46202::t_ce13f8963d1c34 102,105-106
+src/podcast_creator/graph.py
+  s_be6830eaa46202::t_ce13f8963d1c34 78
+src/podcast_creator/retry.py
+  s_be6830eaa46202::t_ce13f8963d1c34 12,54-55,63
+README.md
+  s_be6830eaa46202::t_ce13f8963d1c34 171
+  s_be6830eaa46202::t_650c7d331c0a0f 662
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e0730f2b37272e08726aae2fe19ecf8ef8723ce0",
+  "prompts": {},
+  "sessions": {
+    "s_be6830eaa46202": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "196eab95-da5e-45a8-aa30-43f2d62fe471",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
