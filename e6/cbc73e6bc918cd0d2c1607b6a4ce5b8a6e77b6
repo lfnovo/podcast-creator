@@ -1,0 +1,30 @@
+README.md
+  s_595aa2af7a3dfa::t_b369ea7080f3ac 640-641
+CHANGELOG.md
+  s_595aa2af7a3dfa::t_b369ea7080f3ac 13-14
+src/podcast_creator/retry.py
+  s_595aa2af7a3dfa::t_1ab15e9271147c 3-4,36-45,86-89,96-102,120-121
+ARCHITECTURE.md
+  s_595aa2af7a3dfa::t_b369ea7080f3ac 40,46
+src/podcast_creator/nodes.py
+  s_595aa2af7a3dfa::t_1ab15e9271147c 3,5,27-31,131-195,252,313
+tests/test_model_answers.py
+  s_595aa2af7a3dfa::t_fbf0fa24538798 1-103,105-112,117-119,121-254
+  s_595aa2af7a3dfa::t_c08811d9e4b6a6 104,113-116,120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e6cbc73e6bc918cd0d2c1607b6a4ce5b8a6e77b6",
+  "prompts": {},
+  "sessions": {
+    "s_595aa2af7a3dfa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83eac835-95b9-4e25-95fc-386fd63e6241",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
