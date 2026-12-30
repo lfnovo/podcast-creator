@@ -45,8 +45,8 @@ uv sync
 cp .env.example .env
 
 # Edit .env and add your API keys:
-# - OpenAI API key for LLM models
-# - ElevenLabs API key for high-quality TTS
+# - OpenAI API key for LLM models and for the voices of most bundled speaker profiles
+# - ElevenLabs API key for the voices of the bundled `diverse_panel` profile
 # - Other provider keys as needed
 ```
 
@@ -338,7 +338,7 @@ configure("speakers_config", {
                     "backstory": "Tech journalist and startup advisor",
                     "personality": "Enthusiastic, great at explanations",
                     "tts_provider": "openai",
-                    "tts_model": "tts-1"
+                    "tts_model": "gpt-realtime-2.1-mini"
                 }
             ]
         }
@@ -481,7 +481,7 @@ Individual speakers can override the profile-level TTS provider, model, and conf
   "profiles": {
     "mixed_providers": {
       "tts_provider": "openai",
-      "tts_model": "tts-1",
+      "tts_model": "gpt-realtime-2.1-mini",
       "speakers": [
         {
           "name": "Dr. Sarah Chen",
@@ -519,7 +519,7 @@ In this example, Dr. Sarah Chen uses ElevenLabs while Marcus Rivera uses the pro
 
 - **OpenAI**: GPT-4o and newer GPT / o-series models
 - **Anthropic**: Claude Sonnet 5.5, Claude Opus 5.5
-- **Google / Vertex AI**: Gemini 2.5 Pro, Gemini 2.5 Flash
+- **Google / Vertex AI**: Gemini 2.5 Pro, Gemini 2.5 Flash. Needs `langchain-google-genai>=4.3.0`
 - **Groq**: GPT-OSS, Llama models
 - **Ollama**: Local model support
 - **Perplexity**: Research-enhanced models
@@ -533,7 +533,7 @@ In this example, Dr. Sarah Chen uses ElevenLabs while Marcus Rivera uses the pro
 ### Text-to-Speech Services
 
 - **ElevenLabs**: Professional voice synthesis
-- **OpenAI TTS**: High-quality voices
+- **OpenAI TTS**: `gpt-realtime-2.1-mini`, with the [Realtime voices](https://developers.openai.com/api/docs/guides/realtime-conversations) (`marin`, `cedar`, `alloy`, ...). `nova`, `fable` and `onyx` are not among them. OpenAI [shuts down](https://developers.openai.com/api/docs/deprecations) `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` on January 6, 2027. A Realtime model may not read the text word for word, so listen to the episode before you publish it
 - **Google (Gemini TTS)** and **Vertex AI**
 - **Azure OpenAI**
 - **Deepgram** (Aura), **Mistral** (Voxtral), **MiniMax**, **xAI**
