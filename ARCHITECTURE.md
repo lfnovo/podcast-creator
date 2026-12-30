@@ -15,7 +15,7 @@ create_podcast()          resolves options, validates, loads the speakers
 
 The steps are a LangGraph graph and share one state. What the episode is about travels in the state: content, briefing, segments, language, results, and the speaker profile, which carries the voice provider, its model and its options. The text models, their options, the retries and the pause between turns travel in LangGraph's `configurable`.
 
-**There are two ways in.** `create_podcast()` is the usual one. `podcast_graph` is public too, and who calls it skips everything the first one does: defaults, profiles and validation. So a step reads a new key with a fallback, and never assumes that someone checked it.
+**There are two ways in.** `create_podcast()` is the usual one. `podcast_graph` is public too, and who calls it skips `create_podcast()` itself: its defaults, its profiles and its validation. So a step reads a new key with a fallback, and never assumes that someone checked it. A setting that has to be rejected before the first paid call is checked by `validate_run_settings()`, which `create_podcast()` and the first step both call: a setting that a later step reads goes there as well as in that step.
 
 **The clips folder is the input of the last step**, which joins every MP3 in it by name. A clip left there by another run ends up in the episode.
 

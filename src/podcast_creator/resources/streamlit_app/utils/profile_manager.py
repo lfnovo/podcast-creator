@@ -10,6 +10,8 @@ from typing import Dict, List, Optional, Any
 import streamlit as st
 from copy import deepcopy
 
+from podcast_creator.defaults import MAX_NUM_SEGMENTS, MIN_NUM_SEGMENTS  # type: ignore[import-untyped]
+
 try:
     from podcast_creator import load_speaker_config, load_episode_config, configure  # noqa: F401
     PODCAST_CREATOR_AVAILABLE = True
@@ -411,8 +413,10 @@ class ProfileManager:
         if "num_segments" in profile_data:
             try:
                 num_segments = int(profile_data["num_segments"])
-                if num_segments < 1 or num_segments > 10:
-                    errors.append("Number of segments must be between 1 and 10")
+                if num_segments < MIN_NUM_SEGMENTS or num_segments > MAX_NUM_SEGMENTS:
+                    errors.append(
+                        f"Number of segments must be between {MIN_NUM_SEGMENTS} and {MAX_NUM_SEGMENTS}"
+                    )
             except (ValueError, TypeError):
                 errors.append("Number of segments must be a valid integer")
         

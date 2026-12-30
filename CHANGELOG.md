@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- An explicit `0` is no longer replaced by the default in `num_segments`, `retry_max_attempts` and `retry_wait_multiplier` of `create_podcast()`, nor in the `PODCAST_RETRY_*` variables. A wait of `0` now means no wait, and a value that makes no sense (segments outside 1 to 20, fewer than 1 attempt, a negative wait, an invalid `TTS_BATCH_SIZE`) raises a `ValueError` that names the argument or the variable, before any provider is called (#61)
+- A run that starts at `podcast_graph` gets the same checks in its first step, before a model is created, and a state without `num_segments` gets the default of 3. An invalid `TTS_BATCH_SIZE` was noticed only after the outline and the transcript were generated, and an invalid `audio_gap_ms` only after the voices too (#61)
+
+### Changed
+- An episode can have up to 20 segments, in the profile, in the argument and in the web interface. The limit was 10 (#61)
+- **Breaking for callers that asked for more than 20 segments:** `num_segments` above 20 is rejected in `create_podcast()` and `podcast_graph`, instead of going to the prompt. So is a fraction such as `2.5`, as in the episode profile (#61)
+
 ## [0.13.1] - 2026-10-04
 
 ### Fixed

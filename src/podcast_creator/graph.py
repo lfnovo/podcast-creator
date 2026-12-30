@@ -11,11 +11,12 @@ from .nodes import (
     generate_outline_node,
     generate_transcript_node,
     route_audio_generation,
+    validate_run_settings,
 )
 from .language import resolve_language_name
 from .speakers import load_speaker_config
 from .episodes import load_episode_config
-from .defaults import validate_audio_gap_ms
+from .defaults import DEFAULT_NUM_SEGMENTS
 from .state import PodcastState
 
 logger.info("Creating podcast generation graph")
@@ -74,18 +75,22 @@ async def create_podcast(
         outline_model: Model for outline generation
         transcript_provider: Provider for transcript generation
         transcript_model: Model for transcript generation
-        num_segments: Number of podcast segments
+        num_segments: Number of podcast segments, from 1 to 20 (default 3)
         episode_profile: Episode profile name to use for defaults
         briefing_suffix: Additional briefing text to append to profile default
         outline_config: Config dict passed to AIFactory.create_language() for outline
         transcript_config: Config dict passed to AIFactory.create_language() for transcript
-        retry_max_attempts: Max retry attempts for LLM calls (default 3)
-        retry_wait_multiplier: Exponential backoff multiplier in seconds (default 2)
+        retry_max_attempts: Max attempts for each text and voice call (default 3, 1 disables the retries)
+        retry_wait_multiplier: Exponential backoff multiplier in seconds (default 5, 0 disables the wait)
         language: Language code for podcast generation (e.g., 'pt', 'pt-BR', 'es')
         audio_gap_ms: Milliseconds of silence between dialogue turns (default 400, 0 disables)
 
     Returns:
         Dict with results including final audio path
+
+    Raises:
+        ValueError: An option, or an environment variable that a later step reads,
+            has a value that makes no sense. Raised before any provider is called.
     """
     # Resolve parameters using episode profile if provided
     if episode_profile:
@@ -97,7 +102,7 @@ async def create_podcast(
         outline_model = outline_model or episode_config.outline_model
         transcript_provider = transcript_provider or episode_config.transcript_provider
         transcript_model = transcript_model or episode_config.transcript_model
-        num_segments = num_segments or episode_config.num_segments
+        num_segments = num_segments if num_segments is not None else episode_config.num_segments
         outline_config = outline_config if outline_config is not None else episode_config.outline_config
         transcript_config = transcript_config if transcript_config is not None else episode_config.transcript_config
         language = language or episode_config.language
@@ -120,7 +125,7 @@ async def create_podcast(
         outline_model = outline_model or "gpt-4o-mini"
         transcript_provider = transcript_provider or "anthropic"
         transcript_model = transcript_model or "claude-sonnet-5-5"
-        num_segments = num_segments or 3
+        num_segments = num_segments if num_segments is not None else DEFAULT_NUM_SEGMENTS
         resolved_briefing = briefing or ""
     
     # Validate required parameters
@@ -132,9 +137,16 @@ async def create_podcast(
         raise ValueError("speaker_config is required (either directly or via episode_profile)")
     if not resolved_briefing:
         raise ValueError("briefing is required (either directly, via episode_profile, or with briefing_suffix)")
-    if audio_gap_ms is not None:
-        validate_audio_gap_ms(audio_gap_ms)
-    
+    # Raise now for a setting that a step would reject after the paid calls
+    num_segments = validate_run_settings(
+        num_segments,
+        {
+            "audio_gap_ms": audio_gap_ms,
+            "retry_max_attempts": retry_max_attempts,
+            "retry_wait_multiplier": retry_wait_multiplier,
+        },
+    )
+
     # Resolve language code to name
     resolved_language = resolve_language_name(language) if language else None
 

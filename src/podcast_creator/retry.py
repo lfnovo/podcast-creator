@@ -1,4 +1,3 @@
-import os
 from typing import Any, Dict, Optional
 
 from loguru import logger
@@ -10,9 +9,19 @@ from tenacity import (
 )
 from tenacity import RetryCallState
 
+from .defaults import convert_int, int_from_env
+
 DEFAULT_MAX_ATTEMPTS = 3
 DEFAULT_WAIT_MULTIPLIER = 5
 DEFAULT_WAIT_MAX = 30
+
+# (key of the result, key in configurable, environment variable, default, smallest valid value).
+# One attempt means no repetition, and a wait of 0 means no pause between attempts.
+_RETRY_SETTINGS = (
+    ("max_attempts", "retry_max_attempts", "PODCAST_RETRY_MAX_ATTEMPTS", DEFAULT_MAX_ATTEMPTS, 1),
+    ("wait_multiplier", "retry_wait_multiplier", "PODCAST_RETRY_WAIT_MULTIPLIER", DEFAULT_WAIT_MULTIPLIER, 0),
+    ("wait_max", "retry_wait_max", "PODCAST_RETRY_WAIT_MAX", DEFAULT_WAIT_MAX, 0),
+)
 
 NON_RETRYABLE_EXCEPTIONS = (
     ValueError,
@@ -38,36 +47,25 @@ def get_retry_config(configurable: Optional[Dict[str, Any]] = None) -> Dict[str,
     """Read retry settings from configurable dict, env vars, or defaults.
 
     Priority: configurable dict > environment variables > hardcoded defaults.
+    Only ``None``, or a key or a variable that is not there, means "not given":
+    a ``0`` is used where it is valid and never replaced by the next source.
+
+    Raises:
+        ValueError: int() cannot convert a value, there is less than one attempt,
+            or a wait is negative. The error names the option or the variable.
     """
     configurable = configurable or {}
 
-    max_attempts = (
-        configurable.get("retry_max_attempts")
-        or _int_env("PODCAST_RETRY_MAX_ATTEMPTS")
-        or DEFAULT_MAX_ATTEMPTS
-    )
-    wait_multiplier = (
-        configurable.get("retry_wait_multiplier")
-        or _int_env("PODCAST_RETRY_WAIT_MULTIPLIER")
-        or DEFAULT_WAIT_MULTIPLIER
-    )
-    wait_max = (
-        configurable.get("retry_wait_max")
-        or _int_env("PODCAST_RETRY_WAIT_MAX")
-        or DEFAULT_WAIT_MAX
-    )
+    retry_config: Dict[str, Any] = {}
+    for key, option, env_var, default, minimum in _RETRY_SETTINGS:
+        value = configurable.get(option)
+        if value is not None:
+            retry_config[key] = convert_int(option, value, minimum)
+            continue
+        env_value = int_from_env(env_var, minimum)
+        retry_config[key] = env_value if env_value is not None else default
 
-    return {
-        "max_attempts": int(max_attempts),
-        "wait_multiplier": int(wait_multiplier),
-        "wait_max": int(wait_max),
-    }
-
-
-def _int_env(name: str) -> Optional[int]:
-    """Read an integer from an environment variable, or return None."""
-    val = os.environ.get(name)
-    return int(val) if val is not None else None
+    return retry_config
 
 
 def _is_retryable(exception: BaseException) -> bool:

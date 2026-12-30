@@ -4,7 +4,12 @@ from typing import Any, Dict, Optional, Union
 
 from pydantic import BaseModel, Field, field_validator
 
-from .defaults import DEFAULT_AUDIO_GAP_MS
+from .defaults import (
+    DEFAULT_AUDIO_GAP_MS,
+    DEFAULT_NUM_SEGMENTS,
+    MAX_NUM_SEGMENTS,
+    MIN_NUM_SEGMENTS,
+)
 
 
 class EpisodeProfile(BaseModel):
@@ -24,7 +29,9 @@ class EpisodeProfile(BaseModel):
     default_briefing: str = Field(
         "", description="Default briefing for this episode type"
     )
-    num_segments: int = Field(3, description="Number of podcast segments")
+    num_segments: int = Field(
+        DEFAULT_NUM_SEGMENTS, description="Number of podcast segments"
+    )
     language: Optional[str] = Field(
         None, description="Language code (e.g., 'pt', 'pt-BR', 'es') for podcast generation"
     )
@@ -50,8 +57,10 @@ class EpisodeProfile(BaseModel):
     @field_validator("num_segments")
     @classmethod
     def validate_num_segments(cls, v):
-        if v < 1 or v > 10:
-            raise ValueError("Number of segments must be between 1 and 10")
+        if v < MIN_NUM_SEGMENTS or v > MAX_NUM_SEGMENTS:
+            raise ValueError(
+                f"Number of segments must be between {MIN_NUM_SEGMENTS} and {MAX_NUM_SEGMENTS}"
+            )
         return v
 
     @field_validator("outline_provider", "transcript_provider")

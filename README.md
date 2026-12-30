@@ -168,7 +168,7 @@ result = await create_podcast(
     content="Your content...",
     episode_profile="solo_expert",
     outline_model="gpt-4o",  # Override default
-    num_segments=5,          # Override default
+    num_segments=5,          # Override default (1 to 20)
     episode_name="my_podcast",
     output_dir="output/my_podcast"
 )
@@ -617,6 +617,8 @@ This is particularly useful for:
 - **Other TTS providers** with stricter rate limits
 - **Debugging**: Set to 1 for sequential processing
 
+`TTS_BATCH_SIZE` must be an integer of at least `1`. Any other value raises a `ValueError` when `create_podcast()` starts, before any provider is called.
+
 ### ⏸️ Pauses Between Turns
 
 When combining clips, a short pause is inserted between dialogue turns for natural conversational pacing (TTS clips usually end without trailing silence). The default is `400` ms; set `audio_gap_ms` on the episode profile or pass it to `create_podcast()` (the argument wins), and use `0` to disable it:
@@ -642,7 +644,7 @@ PODCAST_RETRY_WAIT_MULTIPLIER=5    # Backoff multiplier in seconds (default: 5)
 PODCAST_RETRY_WAIT_MAX=30          # Max wait between retries in seconds (default: 30)
 ```
 
-You can also configure retries programmatically for LLM calls (outline and transcript generation):
+You can also configure retries programmatically. The arguments apply to the LLM calls (outline and transcript generation) and to the TTS calls:
 
 ```python
 result = await create_podcast(
@@ -655,7 +657,9 @@ result = await create_podcast(
 )
 ```
 
-To disable retries entirely, set `PODCAST_RETRY_MAX_ATTEMPTS=1`.
+To disable retries entirely, set `PODCAST_RETRY_MAX_ATTEMPTS=1`. To retry without waiting, set the multiplier to `0`.
+
+The attempts must be at least `1`, and the waits `0` or more. In an argument, a numeric text is converted and a fraction is cut: `"5"` is used as `5`, and `1.5` as `1`. A wait of `0` is used as given, and is not replaced by the default. Any other value raises a `ValueError` that names the argument or the variable when `create_podcast()` starts, before any provider is called. An argument wins over its variable, which is then not read.
 
 ### 📏 LLM Output Limits
 

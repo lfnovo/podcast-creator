@@ -1,5 +1,4 @@
 import asyncio
-import os
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -18,7 +17,13 @@ from .core import (
     get_transcript_prompter,
     outline_parser,
 )
-from .defaults import DEFAULT_AUDIO_GAP_MS, validate_audio_gap_ms
+from .defaults import (
+    DEFAULT_AUDIO_GAP_MS,
+    DEFAULT_NUM_SEGMENTS,
+    get_tts_batch_size,
+    validate_audio_gap_ms,
+    validate_num_segments,
+)
 from .retry import create_retry_decorator, get_retry_config
 from .state import PodcastState
 
@@ -127,11 +132,34 @@ def _json_mode_models(state: PodcastState, *models: _SchemaFallbackModel) -> Lis
     return keys
 
 
+def validate_run_settings(num_segments: object, configurable: Dict[str, Any]) -> int:
+    """Raise ValueError for a setting that any step would reject; return the number of segments.
+
+    The outline, the transcript and the voices are paid, so all of it is checked
+    before the first of them. create_podcast() calls this, and so does the first
+    step, because a run that starts at the graph skips create_podcast(). A setting
+    that a later step reads belongs here as well as in that step.
+    """
+    num_segments = validate_num_segments(num_segments)
+    if configurable.get("audio_gap_ms") is not None:
+        validate_audio_gap_ms(configurable["audio_gap_ms"])
+    get_retry_config(configurable)
+    get_tts_batch_size()
+    return num_segments
+
+
 async def generate_outline_node(state: PodcastState, config: RunnableConfig) -> Dict:
     """Generate podcast outline from content and briefing"""
     logger.info("Starting outline generation")
 
     configurable = config.get("configurable", {})
+
+    # A run that starts at the graph arrives here unchecked and without defaults
+    num_segments = state.get("num_segments")
+    if num_segments is None:
+        num_segments = DEFAULT_NUM_SEGMENTS
+    num_segments = validate_run_settings(num_segments, configurable)
+
     outline_provider = configurable.get("outline_provider", "openai")
     outline_model_name = configurable.get("outline_model", "gpt-4o-mini")
     outline_config = configurable.get("outline_config") or {}
@@ -162,7 +190,7 @@ async def generate_outline_node(state: PodcastState, config: RunnableConfig) -> 
     outline_prompt_text = outline_prompt.render(
         {
             "briefing": state["briefing"],
-            "num_segments": state["num_segments"],
+            "num_segments": num_segments,
             "context": state["content"],
             "speakers": state["speaker_profile"].speakers
             if state["speaker_profile"]
@@ -279,7 +307,7 @@ async def generate_all_audio_node(state: PodcastState, config: RunnableConfig) -
     total_segments = len(transcript)
 
     # Get batch size from environment variable, default to 5
-    batch_size = int(os.getenv("TTS_BATCH_SIZE", "5"))
+    batch_size = get_tts_batch_size()
     logger.info(f"Using TTS batch size: {batch_size}")
 
     assert state.get("speaker_profile") is not None, "speaker_profile must be provided"

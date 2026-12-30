@@ -99,11 +99,11 @@ class TestEpisodeProfile:
 
     def test_episode_profile_validation_num_segments(self):
         """Test num_segments validation"""
-        with pytest.raises(ValueError, match="between 1 and 10"):
+        with pytest.raises(ValueError, match="between 1 and 20"):
             EpisodeProfile(speaker_config="ai_researchers", num_segments=0)
         
-        with pytest.raises(ValueError, match="between 1 and 10"):
-            EpisodeProfile(speaker_config="ai_researchers", num_segments=15)
+        with pytest.raises(ValueError, match="between 1 and 20"):
+            EpisodeProfile(speaker_config="ai_researchers", num_segments=21)
 
     def test_episode_profile_validation_providers(self):
         """Test provider validation"""
