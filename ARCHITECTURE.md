@@ -37,13 +37,13 @@ They are found in this order: `configure()`, working directory, package ([D-005]
 
 ## The model's answer
 
-A model may return a plain text, a list of parts, a block of thinking (even unclosed) or an endpoint's refusal of the format. The answer always passes through the same three steps: join the text, remove the thinking, read it with the schema. The outline and the transcript each do it, so a fix in one goes to the other.
+A model may return a plain text, a list of parts, a block of thinking (even unclosed) or an endpoint's refusal of the format. The answer always passes through the same three steps: join the text, remove the thinking, read it with the schema. The outline and the transcript share the first two, in `_ask_for_text()`, which also raises when no text is left. The client of some providers raises an empty answer as an error of its own, so that function looks for the answer there too.
 
 The model is asked for JSON with a schema. If the endpoint says it does not support the schema, and the caller did not set `structured`, the same call is made once in generic JSON mode, and that model stays in it for the rest of the run. The answer is validated in both.
 
 ## Errors and retries
 
-Whether an error is repeated is decided in one place, for text and voice ([D-009](decisions/D-009-retry-what-can-succeed.md)). It looks at the type of the error and at its HTTP status. Two things are easy to miss: an exception that inherits from `ValueError` counts as a programming error, and Esperanto's voice providers raise `RuntimeError` without the status.
+Whether an error is repeated is decided in one place, for text and voice ([D-009](decisions/D-009-retry-what-can-succeed.md)). It looks at the type of the error and at its HTTP status. Two things are easy to miss: an exception that inherits from `ValueError` counts as a programming error unless it is checked before that list, as LangChain's `OutputParserException` is, and Esperanto's voice providers raise `RuntimeError` without the status.
 
 ## What your change reaches
 

@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - An explicit `0` is no longer replaced by the default in `num_segments`, `retry_max_attempts` and `retry_wait_multiplier` of `create_podcast()`, nor in the `PODCAST_RETRY_*` variables. A wait of `0` now means no wait, and a value that makes no sense (segments outside 1 to 20, fewer than 1 attempt, a negative wait, an invalid `TTS_BATCH_SIZE`) raises a `ValueError` that names the argument or the variable, before any provider is called (#61)
 - A run that starts at `podcast_graph` gets the same checks in its first step, before a model is created, and a state without `num_segments` gets the default of 3. An invalid `TTS_BATCH_SIZE` was noticed only after the outline and the transcript were generated, and an invalid `audio_gap_ms` only after the voices too (#61)
+- An empty answer from the outline or transcript model raises Esperanto's `EmptyCompletionError`, which names the step, the model and the finish reason, instead of `Invalid json output:`. When the model used all its output tokens, the error suggests raising `max_tokens` and the call is not repeated; otherwise it is (#53)
+- An answer that the schema rejects, such as invalid JSON or an unknown speaker, is retried up to the configured number of attempts. It was raised at the first one (#57)
 
 ### Changed
 - An episode can have up to 20 segments, in the profile, in the argument and in the web interface. The limit was 10 (#61)
