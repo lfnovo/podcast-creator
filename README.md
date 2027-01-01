@@ -37,6 +37,7 @@ uv sync
 **Installation Options:**
 - **Library only**: `pip install podcast-creator` - For programmatic use without web interface
 - **With UI**: `pip install podcast-creator[ui]` - Includes Streamlit web interface for visual management
+- **Not supported**: Alpine (musl) Linux and 32-bit ARM. The MP3 encoder of the OpenAI voices, `lameenc`, has no build for them
 
 ### Configure API Keys
 

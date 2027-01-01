@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The web interface suggests `gpt-realtime-2.1-mini` for OpenAI, instead of `tts-1`, and lists the voices it accepts. `nova`, `fable` and `onyx` are not among them. The model now changes with the provider in the speaker forms, where it kept the one of the previous provider (#63)
 
 ### Changed
-- Minimum Esperanto version raised to `esperanto[mp3]>=2.29.0`, which adds OpenAI's Realtime speech. With Gemini or Vertex AI, upgrade `langchain-google-genai` to 4.3.0 or newer: older versions fail with a 404. The `mp3` extra installs `lameenc`, which has no build for Alpine (musl) Linux (#63)
+- Minimum Esperanto version raised to `esperanto[mp3]>=2.29.0`, which adds OpenAI's Realtime speech. With Gemini or Vertex AI, upgrade `langchain-google-genai` to 4.3.0 or newer: older versions fail with a 404 (#63)
+- **Breaking on Alpine (musl) Linux and 32-bit ARM:** the package no longer installs there. The `mp3` extra of Esperanto needs `lameenc`, which publishes no source package and no build for those systems. Use an image based on glibc, such as `python:3.12-slim` (#63)
 - An episode can have up to 20 segments, in the profile, in the argument and in the web interface. The limit was 10 (#61)
 - **Breaking for callers that asked for more than 20 segments:** `num_segments` above 20 is rejected in `create_podcast()` and `podcast_graph`, instead of going to the prompt. So is a fraction such as `2.5`, as in the episode profile (#61)
 
