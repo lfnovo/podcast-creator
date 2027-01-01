@@ -139,8 +139,10 @@ def _finish_reason(metadata: Dict[str, Any]) -> Optional[str]:
     )
 
 
-def _answer_in_error(error: Exception) -> Optional[Tuple[Any, Optional[str]]]:
-    """The (content, finish reason) of an answer that the client raised as an error.
+def _answer_in_error(
+    error: Exception,
+) -> Optional[Tuple[Any, Optional[str], Optional[str]]]:
+    """The (content, finish reason, refusal) of an answer that the client raised as an error.
 
     With a ``response_format``, the OpenAI client, which many providers use, raises when
     the finish reason is ``length`` or ``content_filter``, and LangChain attaches the
@@ -148,7 +150,8 @@ def _answer_in_error(error: Exception) -> Optional[Tuple[Any, Optional[str]]]:
     """
     try:
         choice = error.response.json()["choices"][0]  # type: ignore[attr-defined]
-        return choice["message"]["content"], choice.get("finish_reason")
+        message = choice["message"]
+        return message["content"], choice.get("finish_reason"), message.get("refusal")
     except Exception:
         return None
 
@@ -158,7 +161,7 @@ async def _ask_for_text(step: str, model: _SchemaFallbackModel, prompt_text: str
 
     Raises:
         EmptyCompletionError: The answer has no text. The error names the step, the
-            model and the finish reason.
+            model, the finish reason and, when the model refused, its refusal.
     """
     cause: Optional[Exception] = None
     try:
@@ -169,7 +172,7 @@ async def _ask_for_text(step: str, model: _SchemaFallbackModel, prompt_text: str
         if answer is None:
             raise
         cause = error
-        raw_content, finish_reason = answer
+        raw_content, finish_reason, refusal = answer
 
     content = clean_thinking_content(extract_text_content(raw_content))
     if content.strip():
@@ -179,10 +182,14 @@ async def _ask_for_text(step: str, model: _SchemaFallbackModel, prompt_text: str
 
     if cause is None:
         finish_reason = _finish_reason(result.response_metadata)
+        # Where LangChain puts the refusal of OpenAI's structured outputs
+        refusal = (getattr(result, "additional_kwargs", None) or {}).get("refusal")
     message = (
         f"The {step} model {model.key} returned an empty response "
         f"(finish reason: {finish_reason or 'not given'})."
     )
+    if refusal:
+        message += f" The model refused: {refusal}"
     if is_token_budget_exhausted(finish_reason):
         message += (
             " It used all its output tokens before writing the answer, which is common in "

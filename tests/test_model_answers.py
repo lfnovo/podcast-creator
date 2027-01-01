@@ -36,8 +36,10 @@ EMPTY = {
 }
 
 
-def _openai(text, reason):
+def _openai(text, reason, refusal=None):
     message = {"role": "assistant", "content": text}
+    if refusal is not None:
+        message["refusal"] = refusal
     return {
         "id": "1",
         "object": "chat.completion",
@@ -217,6 +219,23 @@ class TestEmptyAnswer:
         for part in ("empty", step, "openai-compatible/test-model", reason):
             assert part in message
         assert "max_tokens" not in message
+
+    @pytest.mark.parametrize("reason", ["stop", "content_filter"])
+    def test_a_refusal_is_named_in_the_error(self, server, step, reason):
+        """OpenAI's structured outputs return a refusal instead of the content"""
+        server.answers = [_openai(None, reason, refusal="I can't help with that.")]
+        with pytest.raises(EmptyCompletionError) as raised:
+            _ask(server, step, retry_max_attempts=2)
+
+        assert server.requests == 2
+        assert "The model refused: I can't help with that." in str(raised.value)
+
+    @pytest.mark.parametrize("refusal", [None, ""])
+    def test_no_refusal_is_not_mentioned(self, server, step, refusal):
+        server.answers = [_openai("", "stop", refusal=refusal)]
+        with pytest.raises(EmptyCompletionError) as raised:
+            _ask(server, step, retry_max_attempts=1)
+        assert "refused" not in str(raised.value)
 
     def test_text_cut_by_the_budget_is_not_an_empty_answer(self, server, step):
         """It follows the rule for invalid JSON, not the one for empty answers"""
