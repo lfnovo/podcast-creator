@@ -167,6 +167,10 @@ async def _ask_for_text(step: str, model: _SchemaFallbackModel, prompt_text: str
     try:
         result = await model.ainvoke(prompt_text)
         raw_content = result.content
+    except EmptyCompletionError as error:
+        # Esperanto's own error (lfnovo/esperanto#575) names neither the step nor the provider
+        cause = error
+        raw_content, finish_reason, refusal = "", error.finish_reason, None
     except Exception as error:
         answer = _answer_in_error(error)
         if answer is None:

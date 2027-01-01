@@ -243,6 +243,29 @@ class TestEmptyAnswer:
         _assert_valid(step, _ask(server, step))
         assert server.requests == 2
 
+    @pytest.mark.parametrize("reason, requests", [("length", 1), ("MAX_TOKENS", 1), ("stop", 3), (None, 3)])
+    def test_esperantos_own_empty_error_gets_the_step_and_the_provider(self, step, reason, requests):
+        """If the LangChain model raises EmptyCompletionError itself (lfnovo/esperanto#575)"""
+        with patch.object(nodes, "AIFactory") as factory:
+            model = factory.create_language.return_value.to_langchain.return_value
+            calls = []
+
+            async def ainvoke(prompt):
+                calls.append(prompt)
+                raise EmptyCompletionError("test-model", reason)
+
+            model.ainvoke = ainvoke
+            with pytest.raises(EmptyCompletionError) as raised:
+                _run(step)
+
+        assert len(calls) == requests
+        message = str(raised.value)
+        assert f"The {step} model openai-compatible/test-model returned an empty response" in message
+        assert f"finish reason: {reason or 'not given'}" in message
+        assert ("max_tokens in" in message) == (requests == 1)
+        assert raised.value.finish_reason == reason
+        assert isinstance(raised.value.__cause__, EmptyCompletionError)
+
     # The names below come from providers whose LangChain package is not a dependency
     # (Google and Cohere) and from the Responses API of OpenAI
     @pytest.mark.parametrize(
