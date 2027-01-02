@@ -38,10 +38,33 @@ NON_RETRYABLE_EXCEPTIONS = (
 # and Cohere; and the Responses API of OpenAI.
 _TOKEN_BUDGET_FINISH_REASONS = ("length", "max_tokens", "max_output_tokens")
 
+# How the providers that tell it apart say, in lower case, that the context window is full:
+# Anthropic and Z.ai; and Mistral. Others, such as Cohere, give the same reason for both limits.
+_CONTEXT_WINDOW_FINISH_REASONS = ("model_context_window_exceeded", "model_length")
+
+
+class IncompleteAnswerError(RuntimeError):
+    """The model stopped at a token limit, in the middle of its answer.
+
+    Attributes:
+        model: Name of the model.
+        finish_reason: Why it stopped, in the words of the provider.
+    """
+
+    def __init__(self, message: str, model: str, finish_reason: Optional[str]):
+        super().__init__(message)
+        self.model = model
+        self.finish_reason = finish_reason
+
 
 def is_token_budget_exhausted(finish_reason: Optional[str]) -> bool:
     """Whether a finish reason, in the words of any provider, says that max_tokens ran out."""
     return str(finish_reason).lower() in _TOKEN_BUDGET_FINISH_REASONS
+
+
+def is_context_window_full(finish_reason: Optional[str]) -> bool:
+    """Whether a finish reason, in the words of any provider, says that the context window is full."""
+    return str(finish_reason).lower() in _CONTEXT_WINDOW_FINISH_REASONS
 
 
 def _log_retry(retry_state: RetryCallState) -> None:
@@ -84,8 +107,8 @@ def _is_retryable(exception: BaseException) -> bool:
     """Determine if an exception should be retried.
 
     An answer from the model that cannot be used is retried, because the next one may
-    be valid. The exception is an empty answer after the token budget ran out: the same
-    budget would fail the same way.
+    be valid. The exception is an answer, empty or cut, that stopped at a token limit: the
+    same limit would fail the same way.
 
     Returns False for:
     - Programming/input errors (ValueError, TypeError, etc.)
@@ -93,8 +116,14 @@ def _is_retryable(exception: BaseException) -> bool:
       Detected via a ``status_code`` attribute present on most provider SDK
       exceptions (openai, anthropic, google, etc.).
     """
+    if isinstance(exception, IncompleteAnswerError):
+        return False
+
     if isinstance(exception, EmptyCompletionError):
-        return not is_token_budget_exhausted(exception.finish_reason)
+        return not (
+            is_token_budget_exhausted(exception.finish_reason)
+            or is_context_window_full(exception.finish_reason)
+        )
 
     # Checked before the list below, because it inherits from ValueError
     if isinstance(exception, OutputParserException):
@@ -118,7 +147,7 @@ def create_retry_decorator(
     """Return a tenacity retry decorator with exponential backoff.
 
     Non-retryable exceptions (programming/input errors, HTTP 4xx client errors and
-    an empty answer after the token budget ran out) are raised immediately.
+    an answer that stopped at a token limit) are raised immediately.
     """
     return retry(
         stop=stop_after_attempt(max_attempts),

@@ -37,7 +37,7 @@ They are found in this order: `configure()`, working directory, package ([D-005]
 
 ## The model's answer
 
-A model may return a plain text, a list of parts, a block of thinking (even unclosed) or an endpoint's refusal of the format. The answer always passes through the same three steps: join the text, remove the thinking, read it with the schema. The outline and the transcript share the first two, in `_ask_for_text()`, which also raises when no text is left. The client of some providers raises an empty answer as an error of its own, so that function looks for the answer there too.
+A model may return a plain text, a list of parts, a block of thinking (even unclosed) or an endpoint's refusal of the format. The answer always passes through the same three steps: join the text, remove the thinking, read it with the schema. The outline and the transcript share the first two, in `_ask_for_text()`, which also raises when no text is left or when the model stopped at a token limit. That is checked before the reading, because LangChain's parser completes unfinished JSON and would accept a cut answer. The client of some providers raises an empty or cut answer as an error of its own, so that function looks for the answer there too.
 
 The model is asked for JSON with a schema. If the endpoint says it does not support the schema, and the caller did not set `structured`, the same call is made once in generic JSON mode, and that model stays in it for the rest of the run. The answer is validated in both.
 
