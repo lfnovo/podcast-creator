@@ -1,8 +1,8 @@
 import asyncio
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
-from esperanto import AIFactory
+from esperanto import AIFactory, EmptyCompletionError
 from esperanto.providers.llm.structured_output import is_json_schema_unsupported_error
 from langchain_core.runnables import RunnableConfig
 from loguru import logger
@@ -24,7 +24,11 @@ from .defaults import (
     validate_audio_gap_ms,
     validate_num_segments,
 )
-from .retry import create_retry_decorator, get_retry_config
+from .retry import (
+    create_retry_decorator,
+    get_retry_config,
+    is_token_budget_exhausted,
+)
 from .state import PodcastState
 
 # Default output token limits; override via outline_config / transcript_config.
@@ -124,6 +128,82 @@ class _SchemaFallbackModel:
             return result
 
 
+def _finish_reason(metadata: Dict[str, Any]) -> Optional[str]:
+    """Why the model stopped, in the provider's own words, or None when it does not say."""
+    return (
+        metadata.get("finish_reason")
+        or metadata.get("stop_reason")  # Anthropic
+        or metadata.get("done_reason")  # Ollama
+        # OpenAI Responses API
+        or (metadata.get("incomplete_details") or {}).get("reason")
+    )
+
+
+def _answer_in_error(
+    error: Exception,
+) -> Optional[Tuple[Any, Optional[str], Optional[str]]]:
+    """The (content, finish reason, refusal) of an answer that the client raised as an error.
+
+    With a ``response_format``, the OpenAI client, which many providers use, raises when
+    the finish reason is ``length`` or ``content_filter``, and LangChain attaches the
+    HTTP response to the error. Returns None when the error carries no answer.
+    """
+    try:
+        choice = error.response.json()["choices"][0]  # type: ignore[attr-defined]
+        message = choice["message"]
+        return message["content"], choice.get("finish_reason"), message.get("refusal")
+    except Exception:
+        return None
+
+
+async def _ask_for_text(step: str, model: _SchemaFallbackModel, prompt_text: str) -> str:
+    """Return the text of the model's answer, without its thinking.
+
+    Raises:
+        EmptyCompletionError: The answer has no text. The error names the step, the
+            model, the finish reason and, when the model refused, its refusal.
+    """
+    cause: Optional[Exception] = None
+    try:
+        result = await model.ainvoke(prompt_text)
+        raw_content = result.content
+    except EmptyCompletionError as error:
+        # Esperanto's own error (lfnovo/esperanto#575) names neither the step nor the provider
+        cause = error
+        raw_content, finish_reason, refusal = "", error.finish_reason, None
+    except Exception as error:
+        answer = _answer_in_error(error)
+        if answer is None:
+            raise
+        cause = error
+        raw_content, finish_reason, refusal = answer
+
+    content = clean_thinking_content(extract_text_content(raw_content))
+    if content.strip():
+        if cause is not None:
+            raise cause
+        return content
+
+    if cause is None:
+        finish_reason = _finish_reason(result.response_metadata)
+        # Where LangChain puts the refusal of OpenAI's structured outputs
+        refusal = (getattr(result, "additional_kwargs", None) or {}).get("refusal")
+    message = (
+        f"The {step} model {model.key} returned an empty response "
+        f"(finish reason: {finish_reason or 'not given'})."
+    )
+    if refusal:
+        message += f" The model refused: {refusal}"
+    if is_token_budget_exhausted(finish_reason):
+        message += (
+            " It used all its output tokens before writing the answer, which is common in "
+            f"models that think first. Raise max_tokens in {step}_config."
+        )
+    empty_error = EmptyCompletionError(model.model_name, finish_reason)
+    empty_error.args = (message,)  # Esperanto's text names neither the step nor the provider
+    raise empty_error from cause
+
+
 def _json_mode_models(state: PodcastState, *models: _SchemaFallbackModel) -> List[str]:
     keys = list(state.get("json_mode_models") or [])
     for model in models:
@@ -180,9 +260,7 @@ async def generate_outline_node(state: PodcastState, config: RunnableConfig) -> 
 
     @llm_retry
     async def _invoke_and_parse(prompt_text: str):
-        result = await outline_model.ainvoke(prompt_text)
-        content = extract_text_content(result.content)
-        content = clean_thinking_content(content)
+        content = await _ask_for_text("outline", outline_model, prompt_text)
         return outline_parser.invoke(content)
 
     # Generate outline
@@ -243,9 +321,7 @@ async def generate_transcript_node(state: PodcastState, config: RunnableConfig) 
 
     @llm_retry
     async def _invoke_and_parse(prompt_text: str):
-        result = await transcript_model.ainvoke(prompt_text)
-        content = extract_text_content(result.content)
-        content = clean_thinking_content(content)
+        content = await _ask_for_text("transcript", transcript_model, prompt_text)
         return validated_transcript_parser.invoke(content)
 
     # Generate transcript for each segment

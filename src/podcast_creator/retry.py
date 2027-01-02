@@ -1,5 +1,7 @@
 from typing import Any, Dict, Optional
 
+from esperanto import EmptyCompletionError
+from langchain_core.exceptions import OutputParserException
 from loguru import logger
 from tenacity import (
     retry,
@@ -30,6 +32,16 @@ NON_RETRYABLE_EXCEPTIONS = (
     FileNotFoundError,
     AssertionError,
 )
+
+# How providers say, in lower case, that an answer stopped because it used all its tokens:
+# OpenAI and the endpoints that follow it, Groq, Mistral and Ollama; Anthropic, Google
+# and Cohere; and the Responses API of OpenAI.
+_TOKEN_BUDGET_FINISH_REASONS = ("length", "max_tokens", "max_output_tokens")
+
+
+def is_token_budget_exhausted(finish_reason: Optional[str]) -> bool:
+    """Whether a finish reason, in the words of any provider, says that max_tokens ran out."""
+    return str(finish_reason).lower() in _TOKEN_BUDGET_FINISH_REASONS
 
 
 def _log_retry(retry_state: RetryCallState) -> None:
@@ -71,12 +83,23 @@ def get_retry_config(configurable: Optional[Dict[str, Any]] = None) -> Dict[str,
 def _is_retryable(exception: BaseException) -> bool:
     """Determine if an exception should be retried.
 
+    An answer from the model that cannot be used is retried, because the next one may
+    be valid. The exception is an empty answer after the token budget ran out: the same
+    budget would fail the same way.
+
     Returns False for:
     - Programming/input errors (ValueError, TypeError, etc.)
     - HTTP 4xx client errors (except 429 rate-limit), which are permanent.
       Detected via a ``status_code`` attribute present on most provider SDK
       exceptions (openai, anthropic, google, etc.).
     """
+    if isinstance(exception, EmptyCompletionError):
+        return not is_token_budget_exhausted(exception.finish_reason)
+
+    # Checked before the list below, because it inherits from ValueError
+    if isinstance(exception, OutputParserException):
+        return True
+
     if isinstance(exception, NON_RETRYABLE_EXCEPTIONS):
         return False
 
@@ -94,8 +117,8 @@ def create_retry_decorator(
 ) -> Any:
     """Return a tenacity retry decorator with exponential backoff.
 
-    Non-retryable exceptions (programming/input errors and HTTP 4xx client
-    errors) are raised immediately.
+    Non-retryable exceptions (programming/input errors, HTTP 4xx client errors and
+    an empty answer after the token budget ran out) are raised immediately.
     """
     return retry(
         stop=stop_after_attempt(max_attempts),
