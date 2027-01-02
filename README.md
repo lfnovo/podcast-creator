@@ -666,7 +666,7 @@ The attempts must be at least `1`, and the waits `0` or more. In an argument, a 
 
 ### 📏 LLM Output Limits
 
-Outline and transcript generation request up to `8192` output tokens by default. This is podcast-creator's request limit, not a model cap: current models, including the defaults GPT-6 Luna (outline) and Claude Sonnet 5.5 (transcript), support much larger outputs. In models that reason first, such as GPT-6 Luna, [the reasoning counts towards this limit](https://developers.openai.com/api/docs/guides/reasoning). If your model has a lower output limit (some legacy models cap at 4096), or you need more room, override `max_tokens` via `outline_config` / `transcript_config`, either in `create_podcast()` or in the episode profile:
+Outline and transcript generation request up to `8192` output tokens by default. This is podcast-creator's request limit, not a model cap: current models, including the defaults GPT-6 Luna (outline) and Claude Sonnet 5.5 (transcript; GPT-6 Luna when you run `podcast_graph` directly), support much larger outputs. In models that reason first, such as GPT-6 Luna, [the reasoning counts towards this limit](https://developers.openai.com/api/docs/guides/reasoning). If your model has a lower output limit (some legacy models cap at 4096), or you need more room, override `max_tokens` via `outline_config` / `transcript_config`, either in `create_podcast()` or in the episode profile:
 
 ```python
 result = await create_podcast(
