@@ -1,5 +1,5 @@
 """
-Tests for answers the outline and transcript steps cannot use (#53, #57)
+Tests for answers the outline and transcript steps cannot use (#53, #57, #69)
 
 A local server answers in the protocol of each provider, so Esperanto, LangChain and
 the parser are the real ones: some providers' clients raise before returning an empty answer.
@@ -9,7 +9,7 @@ import asyncio
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from esperanto import EmptyCompletionError
@@ -19,11 +19,17 @@ from langchain_core.messages import AIMessage
 from podcast_creator import nodes
 from podcast_creator.core import Outline, Segment
 from podcast_creator.nodes import generate_outline_node, generate_transcript_node
+from podcast_creator.retry import IncompleteAnswerError
 from podcast_creator.speakers import Speaker, SpeakerProfile
 
 VALID = {
     "outline": '{"segments": [{"name": "Intro", "description": "Opening", "size": "short"}]}',
     "transcript": '{"transcript": [{"speaker": "Alice", "dialogue": "Hello"}]}',
+}
+# Cut in the middle of a sentence: LangChain's parser closes the JSON, and the schema accepts it
+CUT = {
+    "outline": '{"segments": [{"name": "Intro", "description": "Opening"}, {"name": "End", "description": "The la',
+    "transcript": '{"transcript": [{"speaker": "Alice", "dialogue": "Hello"}, {"speaker": "Bob", "dialogue": "I was ab',
 }
 UNKNOWN_SPEAKER = '{"transcript": [{"speaker": "Mallory", "dialogue": "Hello"}]}'
 STEPS = ["outline", "transcript"]
@@ -76,6 +82,14 @@ PROTOCOLS = {"openai-compatible": _openai, "anthropic": _anthropic, "ollama": _o
 # How each one says that the answer is complete, and that the token budget ran out
 STOP = {"openai-compatible": "stop", "anthropic": "end_turn", "ollama": "stop"}
 OUT_OF_BUDGET = {"openai-compatible": "length", "anthropic": "max_tokens", "ollama": "length"}
+
+# How the ones that tell it apart from the budget say that the context window is full:
+# Anthropic; Z.ai and Mistral, which follow OpenAI's protocol
+FULL_WINDOW = [
+    ("anthropic", "model_context_window_exceeded"),
+    ("openai-compatible", "model_context_window_exceeded"),
+    ("openai-compatible", "model_length"),
+]
 
 
 @pytest.fixture
@@ -183,8 +197,78 @@ def test_an_unknown_speaker_is_repeated(server):
     assert server.requests == 2
 
 
+def _assert_names_the_limit(error, step, model, reason, full_window):
+    message = str(error)
+    for part in (f"The {step} model {model}", f"finish reason: {reason}"):
+        assert part in message
+    assert ("does not fit the context window" in message) == full_window
+    assert (f"Raise max_tokens in {step}_config" in message) != full_window
+    assert error.model == "test-model"
+    assert error.finish_reason == reason
+
+
+@pytest.mark.parametrize("step", STEPS)
+class TestIncompleteAnswer:
+    """The answer has text, but the model stopped before the end (#69)"""
+
+    @pytest.mark.parametrize("provider", PROTOCOLS)
+    @pytest.mark.parametrize("text", ["accepted by the parser", "rejected by the parser", "complete"])
+    def test_cut_by_the_budget_makes_one_request(self, server, step, provider, text):
+        answers = {"accepted by the parser": CUT[step], "rejected by the parser": '{"broken": ', "complete": VALID[step]}
+        reason = OUT_OF_BUDGET[provider]
+        server.answers = [PROTOCOLS[provider](answers[text], reason), PROTOCOLS[provider](VALID[step], STOP[provider])]
+        with pytest.raises(IncompleteAnswerError) as raised:
+            _ask(server, step, provider)
+
+        assert server.requests == 1
+        _assert_names_the_limit(raised.value, step, f"{provider}/test-model", reason, full_window=False)
+
+    @pytest.mark.parametrize("provider, reason", FULL_WINDOW)
+    def test_cut_by_a_full_context_window_makes_one_request(self, server, step, provider, reason):
+        server.answers = [PROTOCOLS[provider](CUT[step], reason)]
+        with pytest.raises(IncompleteAnswerError) as raised:
+            _ask(server, step, provider)
+
+        assert server.requests == 1
+        _assert_names_the_limit(raised.value, step, f"{provider}/test-model", reason, full_window=True)
+
+    @pytest.mark.parametrize("provider", PROTOCOLS)
+    def test_invalid_but_not_cut_is_repeated(self, server, step, provider):
+        answer, stop = PROTOCOLS[provider], STOP[provider]
+        server.answers = [answer('{"broken": ', stop), answer(VALID[step], stop)]
+        _assert_valid(step, _ask(server, step, provider))
+        assert server.requests == 2
+
+    # Google and Cohere, and the Responses API of OpenAI: see test_reason_in_the_metadata
+    @pytest.mark.parametrize(
+        "metadata, reason",
+        [
+            ({"finish_reason": "MAX_TOKENS"}, "MAX_TOKENS"),
+            ({"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}}, "max_output_tokens"),
+        ],
+    )
+    def test_reason_in_the_metadata(self, step, metadata, reason):
+        with patch.object(nodes, "AIFactory") as factory:
+            model = factory.create_language.return_value.to_langchain.return_value
+            model.ainvoke = AsyncMock(return_value=AIMessage(content=CUT[step], response_metadata=metadata))
+            with pytest.raises(IncompleteAnswerError) as raised:
+                _run(step)
+        assert model.ainvoke.await_count == 1
+        assert raised.value.finish_reason == reason
+
+
 @pytest.mark.parametrize("step", STEPS)
 class TestEmptyAnswer:
+    @pytest.mark.parametrize("provider, reason", FULL_WINDOW)
+    @pytest.mark.parametrize("text", EMPTY.values(), ids=EMPTY.keys())
+    def test_a_full_context_window_makes_one_request(self, server, step, provider, reason, text):
+        server.answers = [PROTOCOLS[provider](text, reason)]
+        with pytest.raises(EmptyCompletionError, match="empty") as raised:
+            _ask(server, step, provider)
+
+        assert server.requests == 1
+        _assert_names_the_limit(raised.value, step, f"{provider}/test-model", reason, full_window=True)
+
     @pytest.mark.parametrize("provider", PROTOCOLS)
     @pytest.mark.parametrize("text", EMPTY.values(), ids=EMPTY.keys())
     def test_out_of_budget_makes_one_request(self, server, step, provider, text):
@@ -236,12 +320,6 @@ class TestEmptyAnswer:
         with pytest.raises(EmptyCompletionError) as raised:
             _ask(server, step, retry_max_attempts=1)
         assert "refused" not in str(raised.value)
-
-    def test_text_cut_by_the_budget_is_not_an_empty_answer(self, server, step):
-        """It follows the rule for invalid JSON, not the one for empty answers"""
-        server.answers = [_openai('{"broken": ', "length"), _openai(VALID[step], "stop")]
-        _assert_valid(step, _ask(server, step))
-        assert server.requests == 2
 
     @pytest.mark.parametrize("reason, requests", [("length", 1), ("MAX_TOKENS", 1), ("stop", 3), (None, 3)])
     def test_esperantos_own_empty_error_gets_the_step_and_the_provider(self, step, reason, requests):

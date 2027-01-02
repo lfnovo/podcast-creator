@@ -25,8 +25,10 @@ from .defaults import (
     validate_num_segments,
 )
 from .retry import (
+    IncompleteAnswerError,
     create_retry_decorator,
     get_retry_config,
+    is_context_window_full,
     is_token_budget_exhausted,
 )
 from .state import PodcastState
@@ -159,14 +161,22 @@ def _answer_in_error(
 async def _ask_for_text(step: str, model: _SchemaFallbackModel, prompt_text: str) -> str:
     """Return the text of the model's answer, without its thinking.
 
+    Why the model stopped is checked here, before the text is read as JSON: LangChain's
+    parser completes unfinished JSON, and would accept an answer cut in the middle.
+
     Raises:
-        EmptyCompletionError: The answer has no text. The error names the step, the
-            model, the finish reason and, when the model refused, its refusal.
+        EmptyCompletionError: The answer has no text.
+        IncompleteAnswerError: The answer has text, and a token limit cut it.
+
+    Both name the step, the model, the finish reason and, when the model refused, its refusal.
     """
     cause: Optional[Exception] = None
     try:
         result = await model.ainvoke(prompt_text)
         raw_content = result.content
+        finish_reason = _finish_reason(result.response_metadata)
+        # Where LangChain puts the refusal of OpenAI's structured outputs
+        refusal = (getattr(result, "additional_kwargs", None) or {}).get("refusal")
     except EmptyCompletionError as error:
         # Esperanto's own error (lfnovo/esperanto#575) names neither the step nor the provider
         cause = error
@@ -179,26 +189,34 @@ async def _ask_for_text(step: str, model: _SchemaFallbackModel, prompt_text: str
         raw_content, finish_reason, refusal = answer
 
     content = clean_thinking_content(extract_text_content(raw_content))
-    if content.strip():
+    has_text = bool(content.strip())
+    out_of_budget = is_token_budget_exhausted(finish_reason)
+    window_full = is_context_window_full(finish_reason)
+    if has_text and not (out_of_budget or window_full):
         if cause is not None:
             raise cause
         return content
 
-    if cause is None:
-        finish_reason = _finish_reason(result.response_metadata)
-        # Where LangChain puts the refusal of OpenAI's structured outputs
-        refusal = (getattr(result, "additional_kwargs", None) or {}).get("refusal")
     message = (
-        f"The {step} model {model.key} returned an empty response "
-        f"(finish reason: {finish_reason or 'not given'})."
+        f"The {step} model {model.key} returned an {'incomplete' if has_text else 'empty'} "
+        f"response (finish reason: {finish_reason or 'not given'})."
     )
     if refusal:
         message += f" The model refused: {refusal}"
-    if is_token_budget_exhausted(finish_reason):
+    if window_full:
         message += (
-            " It used all its output tokens before writing the answer, which is common in "
-            f"models that think first. Raise max_tokens in {step}_config."
+            " The input does not fit the context window of this model with room for the answer. "
+            "Use less content, or a model with a larger context window."
         )
+    elif out_of_budget:
+        message += (
+            " It used all its output tokens before "
+            + ("finishing" if has_text else "writing")
+            + " the answer, which is common in models that think first. "
+            f"Raise max_tokens in {step}_config."
+        )
+    if has_text:
+        raise IncompleteAnswerError(message, model.model_name, finish_reason) from cause
     empty_error = EmptyCompletionError(model.model_name, finish_reason)
     empty_error.args = (message,)  # Esperanto's text names neither the step nor the provider
     raise empty_error from cause

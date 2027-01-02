@@ -638,7 +638,9 @@ result = await create_podcast(
 
 LLM and TTS API calls automatically retry on transient failures (network errors, timeouts, rate limits) with exponential backoff. Non-retryable errors are raised immediately without retry — this includes programming errors (e.g. `ValueError`) and HTTP 4xx client errors (e.g. 404 model not found, 401 auth failure), except 429 rate-limit which is retried.
 
-An answer from the model that cannot be used, such as invalid JSON or a speaker that is not in the profile, is a failed attempt and is retried too. So is an empty answer, unless the model used all its output tokens: the same limit would fail the same way, so the error is raised at once and suggests raising `max_tokens` (see [LLM Output Limits](#-llm-output-limits)).
+An answer from the model that cannot be used, such as invalid JSON or a speaker that is not in the profile, is a failed attempt and is retried too. So is an empty answer.
+
+An answer that stopped at a token limit, empty or cut in the middle, is not retried, because the same limit would fail the same way. The error is raised at once and says what to change: `max_tokens` when the model used all its output tokens (see [LLM Output Limits](#-llm-output-limits)), or the amount of content or the model when the context window is full. Some providers give the same reason for both, so if raising `max_tokens` does not help, use less content or a model with a larger context window.
 
 ```bash
 # In your .env file
