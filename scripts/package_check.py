@@ -34,6 +34,9 @@ for name in pc.__all__:
     getattr(pc, name)
 assert pc.load_speaker_config("ai_researchers").speakers
 assert pc.load_episode_config("tech_discussion").speaker_config
+# The bundled profiles use OpenAI Realtime voices, whose MP3 needs the mp3 extra of Esperanto.
+from esperanto.providers.tts.openai_realtime import encode_pcm
+assert encode_pcm(b"\\x00\\x00" * 240, "mp3")
 """
 
 
