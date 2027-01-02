@@ -80,15 +80,19 @@ class ProfileManager:
             "profiles": {
                 "tech_discussion": {
                     "speaker_config": "ai_researchers",
-                    "outline_model": "gpt-4o",
-                    "transcript_model": "gpt-4o",
+                    "outline_provider": "openai",
+                    "outline_model": "gpt-6-luna",
+                    "transcript_provider": "openai",
+                    "transcript_model": "gpt-6-luna",
                     "num_segments": 4,
                     "default_briefing": "Create an engaging technical discussion that explores the topic in depth"
                 },
                 "solo_expert": {
                     "speaker_config": "solo_expert",
-                    "outline_model": "gpt-4o", 
-                    "transcript_model": "gpt-4o",
+                    "outline_provider": "openai",
+                    "outline_model": "gpt-6-luna",
+                    "transcript_provider": "openai",
+                    "transcript_model": "gpt-6-luna",
                     "num_segments": 3,
                     "default_briefing": "Create an educational explanation that breaks down complex concepts"
                 }

@@ -197,19 +197,19 @@ class TestTranscriptFallback:
 
         assert _structured_types(mock_factory) == ["json_schema", "json"]
         assert json_model.to_langchain.return_value.ainvoke.await_count == 2
-        assert result["json_mode_models"] == ["openai/gpt-4o-mini"]
+        assert result["json_mode_models"] == ["openai/gpt-6-luna"]
         assert len([w for w in warnings if "rejected json_schema" in w]) == 1
 
     def test_downgrade_from_outline_carries_over(self, mock_factory, mock_parser_factory, mock_prompter, warnings):
         mock_prompter.return_value.render.return_value = "prompt"
         mock_parser_factory.return_value.invoke.return_value = MagicMock(transcript=[])
         mock_factory.create_language.return_value = _language_model(TRANSCRIPT_OK)
-        state = _transcript_state(num_segments=1, json_mode_models=["openai/gpt-4o-mini"])
+        state = _transcript_state(num_segments=1, json_mode_models=["openai/gpt-6-luna"])
 
         result = asyncio.run(generate_transcript_node(state, {"configurable": {}}))
 
         assert _structured_types(mock_factory) == ["json"]
-        assert result["json_mode_models"] == ["openai/gpt-4o-mini"]
+        assert result["json_mode_models"] == ["openai/gpt-6-luna"]
         assert warnings == []
 
     def test_downgrade_is_per_model(self, mock_factory, mock_parser_factory, mock_prompter):

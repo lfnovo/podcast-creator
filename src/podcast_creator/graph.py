@@ -122,7 +122,7 @@ async def create_podcast(
         # Use provided parameters or defaults
         speaker_config = speaker_config or "ai_researchers"
         outline_provider = outline_provider or "openai"
-        outline_model = outline_model or "gpt-4o-mini"
+        outline_model = outline_model or "gpt-6-luna"
         transcript_provider = transcript_provider or "anthropic"
         transcript_model = transcript_model or "claude-sonnet-5-5"
         num_segments = num_segments if num_segments is not None else DEFAULT_NUM_SEGMENTS

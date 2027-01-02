@@ -19,7 +19,7 @@ class EpisodeProfile(BaseModel):
     outline_provider: str = Field(
         "openai", description="Provider for outline generation"
     )
-    outline_model: str = Field("gpt-4o-mini", description="Model for outline generation")
+    outline_model: str = Field("gpt-6-luna", description="Model for outline generation")
     transcript_provider: str = Field(
         "anthropic", description="Provider for transcript generation"
     )

@@ -745,7 +745,7 @@ def show_episode_profiles_page():
             with col2:
                 # Get default model for selected provider
                 defaults = ProviderChecker.get_default_models(outline_provider)
-                default_outline_model = defaults.get("outline", "gpt-4o")
+                default_outline_model = defaults.get("outline", "gpt-6-luna")
                 
                 outline_model = st.text_input(
                     "Outline Model:",
@@ -768,7 +768,7 @@ def show_episode_profiles_page():
             with col2:
                 # Get default model for selected provider
                 defaults = ProviderChecker.get_default_models(transcript_provider)
-                default_transcript_model = defaults.get("transcript", "gpt-4o")
+                default_transcript_model = defaults.get("transcript", "gpt-6-luna")
                 
                 transcript_model = st.text_input(
                     "Transcript Model:",
@@ -889,7 +889,7 @@ def show_episode_profiles_page():
                 with col2:
                     # Get default model for selected provider
                     defaults = ProviderChecker.get_default_models(outline_provider)
-                    default_model = defaults.get("outline", "gpt-4o")
+                    default_model = defaults.get("outline", "gpt-6-luna")
                     
                     current_outline_model = edit_profile_data.get('outline_model', default_model)
                     outline_model = st.text_input(
@@ -914,7 +914,7 @@ def show_episode_profiles_page():
                 with col2:
                     # Get default model for selected provider
                     defaults = ProviderChecker.get_default_models(transcript_provider)
-                    default_model = defaults.get("transcript", "gpt-4o")
+                    default_model = defaults.get("transcript", "gpt-6-luna")
                     
                     current_transcript_model = edit_profile_data.get('transcript_model', default_model)
                     transcript_model = st.text_input(
@@ -1280,12 +1280,12 @@ def show_generate_podcast_page():
                     
                     outline_model = st.text_input(
                         "Outline Model:",
-                        value=profile_data.get('outline_model', 'gpt-4o')
+                        value=profile_data.get('outline_model', 'gpt-6-luna')
                     )
                     
                     transcript_model = st.text_input(
                         "Transcript Model:",
-                        value=profile_data.get('transcript_model', 'gpt-4o')
+                        value=profile_data.get('transcript_model', 'gpt-6-luna')
                     )
                     
                     num_segments = st.slider(
@@ -1307,8 +1307,8 @@ def show_generate_podcast_page():
             else:
                 # Use profile defaults
                 speaker_config = profile_data['speaker_config']
-                outline_model = profile_data.get('outline_model', 'gpt-4o')
-                transcript_model = profile_data.get('transcript_model', 'gpt-4o')
+                outline_model = profile_data.get('outline_model', 'gpt-6-luna')
+                transcript_model = profile_data.get('transcript_model', 'gpt-6-luna')
                 num_segments = profile_data.get('num_segments', 4)
                 briefing = profile_data.get('default_briefing', '')
                 briefing_suffix = ""

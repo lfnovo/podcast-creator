@@ -128,8 +128,10 @@ The app uses these files in your working directory:
   "profiles": {
     "profile_name": {
       "speaker_config": "speaker_profile_name",
-      "outline_model": "gpt-4o",
-      "transcript_model": "gpt-4o",
+      "outline_provider": "openai",
+      "outline_model": "gpt-6-luna",
+      "transcript_provider": "openai",
+      "transcript_model": "gpt-6-luna",
       "num_segments": 4,
       "default_briefing": "Instructions for podcast generation"
     }

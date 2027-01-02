@@ -1,10 +1,13 @@
 """
 Tests for episode profiles functionality
 """
-import pytest
 import json
+from pathlib import Path
+
+import pytest
 from pydantic import ValidationError
 
+import podcast_creator
 from podcast_creator.episodes import EpisodeProfile, EpisodeConfig, load_episode_config
 from podcast_creator.config import configure, ConfigurationManager
 
@@ -17,7 +20,7 @@ class TestEpisodeProfile:
         profile = EpisodeProfile(
             speaker_config="ai_researchers",
             outline_provider="openai",
-            outline_model="gpt-4o-mini",
+            outline_model="gpt-6-luna",
             transcript_provider="anthropic",
             transcript_model="claude-sonnet-5-5",
             default_briefing="Test briefing",
@@ -26,7 +29,7 @@ class TestEpisodeProfile:
         
         assert profile.speaker_config == "ai_researchers"
         assert profile.outline_provider == "openai"
-        assert profile.outline_model == "gpt-4o-mini"
+        assert profile.outline_model == "gpt-6-luna"
         assert profile.transcript_provider == "anthropic"
         assert profile.transcript_model == "claude-sonnet-5-5"
         assert profile.default_briefing == "Test briefing"
@@ -38,7 +41,7 @@ class TestEpisodeProfile:
 
         assert profile.speaker_config == "ai_researchers"
         assert profile.outline_provider == "openai"
-        assert profile.outline_model == "gpt-4o-mini"
+        assert profile.outline_model == "gpt-6-luna"
         assert profile.transcript_provider == "anthropic"
         assert profile.transcript_model == "claude-sonnet-5-5"
         assert profile.default_briefing == ""
@@ -231,11 +234,22 @@ class TestLoadEpisodeConfig:
         
         assert profile.speaker_config == "ai_researchers"
         assert profile.outline_provider == "openai"
-        assert profile.outline_model == "gpt-4o-mini"
+        assert profile.outline_model == "gpt-6-luna"
         assert profile.transcript_provider == "anthropic"
         assert profile.transcript_model == "claude-sonnet-5-5"
         assert profile.num_segments == 4
         assert "engaging and informative discussion" in profile.default_briefing.lower()
+
+    def test_bundled_profiles_use_the_default_models(self):
+        """A retired default has to be replaced in every bundled profile too (#72)"""
+        path = Path(podcast_creator.__file__).parent / "resources" / "episodes_config.json"
+        profiles = EpisodeConfig.load_from_file(path).profiles
+        default = EpisodeProfile(speaker_config="ai_researchers")
+
+        assert profiles
+        for name, profile in profiles.items():
+            for field in ("outline_provider", "outline_model", "transcript_provider", "transcript_model"):
+                assert getattr(profile, field) == getattr(default, field), (name, field)
 
     def test_load_episode_config_bundled_solo_expert(self):
         """Test loading solo expert profile"""
@@ -258,7 +272,7 @@ class TestLoadEpisodeConfig:
                 "test_inline": {
                     "speaker_config": "ai_researchers",
                     "outline_provider": "openai",
-                    "outline_model": "gpt-4o-mini",
+                    "outline_model": "gpt-6-luna",
                     "transcript_provider": "anthropic",
                     "transcript_model": "claude-sonnet-5-5",
                     "default_briefing": "Inline test briefing",

@@ -168,8 +168,8 @@ result = await create_podcast(
 result = await create_podcast(
     content="Your content...",
     episode_profile="solo_expert",
-    outline_model="gpt-4o",  # Override default
-    num_segments=5,          # Override default (1 to 20)
+    outline_model="gpt-6.2-sol",  # Override default
+    num_segments=5,               # Override default (1 to 20)
     episode_name="my_podcast",
     output_dir="output/my_podcast"
 )
@@ -185,7 +185,7 @@ configure("episode_config", {
     "profiles": {
         "my_startup_pitch": {
             "speaker_config": "business_analysts",
-            "outline_model": "gpt-4o",
+            "outline_model": "gpt-6-luna",
             "default_briefing": "Create an engaging startup pitch...",
             "num_segments": 6,
             "audio_gap_ms": 500  # optional pause between turns (default 400, 0 disables)
@@ -415,8 +415,8 @@ result = await create_podcast(
 result = await create_podcast(
     content="Quantum computing...",
     episode_profile="tech_discussion",
-    outline_model="gpt-4o",  # Override default
-    num_segments=6,          # Override default
+    outline_model="gpt-6.2-sol",  # Override default
+    num_segments=6,               # Override default
     episode_name="quantum_deep",
     output_dir="output/quantum_deep"
 )
@@ -518,9 +518,9 @@ In this example, Dr. Sarah Chen uses ElevenLabs while Marcus Rivera uses the pro
 
 ### Language Models (via Esperanto)
 
-- **OpenAI**: GPT-4o and newer GPT / o-series models
+- **OpenAI**: GPT-6 Luna, GPT-6.2 Sol and other current GPT models. OpenAI [shuts down](https://developers.openai.com/api/docs/deprecations) `gpt-4o` and `gpt-4o-mini` on January 14, 2027
 - **Anthropic**: Claude Sonnet 5.5, Claude Opus 5.5
-- **Google / Vertex AI**: Gemini 2.5 Pro, Gemini 2.5 Flash. Needs `langchain-google-genai>=4.3.0`
+- **Google / Vertex AI**: Gemini 3.8 Flash, Gemini 3.5 Flash-Lite. Needs `langchain-google-genai>=4.3.0`
 - **Groq**: GPT-OSS, Llama models
 - **Ollama**: Local model support
 - **Perplexity**: Research-enhanced models
@@ -666,7 +666,7 @@ The attempts must be at least `1`, and the waits `0` or more. In an argument, a 
 
 ### 📏 LLM Output Limits
 
-Outline and transcript generation request up to `8192` output tokens by default. This is podcast-creator's request limit, not a model cap: current models, including the default Claude Sonnet 5.5, support much larger outputs. If your model has a lower output limit (some legacy models cap at 4096), or you need more room, override `max_tokens` via `outline_config` / `transcript_config`, either in `create_podcast()` or in the episode profile:
+Outline and transcript generation request up to `8192` output tokens by default. This is podcast-creator's request limit, not a model cap: current models, including the defaults GPT-6 Luna (outline) and Claude Sonnet 5.5 (transcript; GPT-6 Luna when you run `podcast_graph` directly), support much larger outputs. In models that reason first, such as GPT-6 Luna, [the reasoning counts towards this limit](https://developers.openai.com/api/docs/guides/reasoning). If your model has a lower output limit (some legacy models cap at 4096), or you need more room, override `max_tokens` via `outline_config` / `transcript_config`, either in `create_podcast()` or in the episode profile:
 
 ```python
 result = await create_podcast(
