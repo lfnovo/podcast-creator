@@ -239,6 +239,22 @@ class TestBundledSpeakerProfiles:
         assert set(voices) <= self.REALTIME_VOICES
         assert len(set(voices)) == len(voices)
 
+    # ElevenLabs voices that were removed or retired (#63)
+    REMOVED_ELEVENLABS_VOICES = {
+        "6A8alqLCZSCQWNLn5JP0",  # Carlos Rodriguez, removed
+        "wbZYPUM3zIb4exd1P7a0",
+        "CwhRBWXzGAHq8TQ4Fs17",
+        "pNInz6obpgDQGcFmaJgB",
+        "EXAVITQu4vr4xnSDxMaL",
+        "ThT5KcBeYPX3keUQqHPh",
+    }
+
+    def test_no_bundled_speaker_uses_a_removed_voice(self, bundled):
+        for name, profile in bundled.profiles.items():
+            voices = [speaker.voice_id for speaker in profile.speakers]
+            assert not set(voices) & self.REMOVED_ELEVENLABS_VOICES, name
+            assert len(set(voices)) == len(voices), name
+
     def test_mp3_encoder_of_realtime_speech_is_installed(self):
         """Without the mp3 extra of Esperanto, every Realtime clip fails."""
         from esperanto.providers.tts.openai_realtime import encode_pcm
