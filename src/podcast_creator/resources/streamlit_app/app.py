@@ -343,7 +343,8 @@ def show_speaker_profiles_page():
                 # Get default model for selected provider
                 defaults = ProviderChecker.get_default_models(tts_provider)
                 default_model = defaults.get("tts", "eleven_flash_v2_5")
-                tts_model = st.text_input("TTS Model:", value=default_model, key="new_tts_model")
+                # A key per provider: with a fixed one, Streamlit keeps the model of the last provider
+                tts_model = st.text_input("TTS Model:", value=default_model, key=f"new_tts_model_{tts_provider}")
             
             st.markdown("### Speakers")
             
@@ -464,11 +465,13 @@ def show_speaker_profiles_page():
                     defaults = ProviderChecker.get_default_models(tts_provider)
                     default_model = defaults.get("tts", "eleven_flash_v2_5")
                     
-                    current_tts_model = edit_profile_data.get('tts_model', default_model)
+                    current_tts_model = default_model
+                    if tts_provider == current_tts_provider:
+                        current_tts_model = edit_profile_data.get('tts_model', default_model)
                     tts_model = st.text_input(
                         "TTS Model:", 
                         value=current_tts_model,
-                        key="edit_speaker_tts_model"
+                        key=f"edit_speaker_tts_model_{tts_provider}"
                     )
                 
                 st.markdown("### Speakers")

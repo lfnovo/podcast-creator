@@ -1,42 +1,42 @@
 {
   "profiles": {
     "ai_researchers": {
-      "tts_provider": "elevenlabs",
-      "tts_model": "eleven_flash_v2_5",
+      "tts_provider": "openai",
+      "tts_model": "gpt-realtime-2.1-mini",
       "speakers": [
         {
           "name": "Dr. Sarah Chen",
-          "voice_id": "wbZYPUM3zIb4exd1P7a0",
+          "voice_id": "marin",
           "backstory": "AI researcher with 15 years experience in machine learning and neural networks. Currently leads the AI Safety Initiative at Stanford University.",
           "personality": "Analytical, methodical, asks probing questions about technical details and safety implications"
         },
         {
           "name": "Marcus Rivera",
-          "voice_id": "CwhRBWXzGAHq8TQ4Fs17",
+          "voice_id": "cedar",
           "backstory": "Tech journalist and podcast host who specializes in making complex AI topics accessible to general audiences.",
           "personality": "Engaging, curious, excellent at explaining complex concepts in simple terms and connecting with audiences"
         }
       ]
     },
     "business_analysts": {
-      "tts_provider": "elevenlabs",
-      "tts_model": "eleven_flash_v2_5",
+      "tts_provider": "openai",
+      "tts_model": "gpt-realtime-2.1-mini",
       "speakers": [
         {
           "name": "Alexandra Hayes",
-          "voice_id": "pNInz6obpgDQGcFmaJgB",
+          "voice_id": "coral",
           "backstory": "Senior business analyst with MBA from Wharton. Specializes in technology market analysis and strategic consulting.",
           "personality": "Strategic thinker, data-driven, focuses on practical business implications and market trends"
         },
         {
           "name": "David Kim",
-          "voice_id": "EXAVITQu4vr4xnSDxMaL",
+          "voice_id": "ash",
           "backstory": "Former startup founder turned venture capitalist. Has invested in 50+ technology companies over the past decade.",
           "personality": "Pragmatic, entrepreneurial, excellent at identifying opportunities and potential challenges"
         },
         {
           "name": "Lisa Thompson",
-          "voice_id": "ThT5KcBeYPX3keUQqHPh",
+          "voice_id": "sage",
           "backstory": "Chief Technology Officer with 20 years in enterprise software. Expert in technology adoption and digital transformation.",
           "personality": "Implementation-focused, practical, bridges the gap between technical possibilities and business realities"
         }
@@ -44,11 +44,11 @@
     },
     "solo_expert": {
       "tts_provider": "openai",
-      "tts_model": "gpt-4o-mini-tts",
+      "tts_model": "gpt-realtime-2.1-mini",
       "speakers": [
         {
           "name": "Professor Feynman",
-          "voice_id": "nova",
+          "voice_id": "cedar",
           "backstory": "Distinguished professor, loves to learn and has a passion for teaching. Has a knack for making complex topics accessible.",
           "personality": "Approachable, excellent teacher who can break down complex topics into digestible segments"
         }

@@ -43,7 +43,7 @@ class VoiceProvider:
                 model = model or "eleven_flash_v2_5"
                 tts = AIFactory.create_text_to_speech(provider, model)
             elif provider == "openai":
-                model = model or "tts-1"
+                model = model or "gpt-realtime-2.1-mini"
                 tts = AIFactory.create_text_to_speech(provider, model)
             elif provider == "google":
                 model = model or "standard"
@@ -62,14 +62,19 @@ class VoiceProvider:
                     for voice in voices.values()
                 }
             elif provider == "openai":
-                # OpenAI has predefined voices
+                # Esperanto keeps no list of the Realtime voices. This one is from
+                # https://developers.openai.com/api/docs/guides/realtime-conversations
                 return {
                     "Alloy": "alloy",
-                    "Echo": "echo", 
-                    "Fable": "fable",
-                    "Onyx": "onyx",
-                    "Nova": "nova",
-                    "Shimmer": "shimmer"
+                    "Ash": "ash",
+                    "Ballad": "ballad",
+                    "Cedar": "cedar",
+                    "Coral": "coral",
+                    "Echo": "echo",
+                    "Marin": "marin",
+                    "Sage": "sage",
+                    "Shimmer": "shimmer",
+                    "Verse": "verse",
                 }
             elif provider == "google":
                 # Google has many voices, return a simplified set
@@ -215,43 +220,3 @@ class VoiceProvider:
             preview_url = VoiceProvider.get_voice_preview_url(provider, voice_id)
             if preview_url:
                 st.audio(preview_url, format="audio/mp3")
-    
-    @staticmethod
-    def get_default_voices(provider: str) -> Dict[str, str]:
-        """
-        Get default voices for a provider when API is not available.
-        
-        Args:
-            provider: TTS provider name
-            
-        Returns:
-            Dictionary of default voices
-        """
-        defaults = {
-            "elevenlabs": {
-                "Aria": "9BWtsMINqrJLrRacOk9x",
-                "Sarah": "EXAVITQu4vr4xnSDxMaL",
-                "Laura": "FGY2WhTYpPnrIDTdsKH5",
-                "Charlie": "IKne3meq5aSn9XLyUdCD",
-                "George": "JBFqnCBsd6RMkjVDRZzb",
-                "Brian": "nPczCjzI2devNBz1zQrb",
-                "Daniel": "onwK4e9ZLuTAKqWW03F9",
-                "Lily": "pFZP5JQG7iQjIQuC4Bku"
-            },
-            "openai": {
-                "Alloy": "alloy",
-                "Echo": "echo",
-                "Fable": "fable", 
-                "Onyx": "onyx",
-                "Nova": "nova",
-                "Shimmer": "shimmer"
-            },
-            "google": {
-                "Standard A": "en-US-Standard-A",
-                "Standard B": "en-US-Standard-B",
-                "Standard C": "en-US-Standard-C",
-                "Standard D": "en-US-Standard-D"
-            }
-        }
-        
-        return defaults.get(provider, {})

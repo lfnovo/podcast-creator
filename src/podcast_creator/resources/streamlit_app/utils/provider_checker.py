@@ -108,7 +108,7 @@ class ProviderChecker:
             "openai": {
                 "outline": "gpt-4o",
                 "transcript": "gpt-4o",
-                "tts": "tts-1"
+                "tts": "gpt-realtime-2.1-mini"
             },
             "anthropic": {
                 "outline": "claude-sonnet-5-5",

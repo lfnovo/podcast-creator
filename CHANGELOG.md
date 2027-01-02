@@ -10,8 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - An explicit `0` is no longer replaced by the default in `num_segments`, `retry_max_attempts` and `retry_wait_multiplier` of `create_podcast()`, nor in the `PODCAST_RETRY_*` variables. A wait of `0` now means no wait, and a value that makes no sense (segments outside 1 to 20, fewer than 1 attempt, a negative wait, an invalid `TTS_BATCH_SIZE`) raises a `ValueError` that names the argument or the variable, before any provider is called (#61)
 - A run that starts at `podcast_graph` gets the same checks in its first step, before a model is created, and a state without `num_segments` gets the default of 3. An invalid `TTS_BATCH_SIZE` was noticed only after the outline and the transcript were generated, and an invalid `audio_gap_ms` only after the voices too (#61)
+- The bundled speaker profiles `ai_researchers`, `business_analysts` and `solo_expert` use OpenAI's `gpt-realtime-2.1-mini` with new voices. ElevenLabs retires its default voices on December 31, 2026, one of the voices was already removed, and `gpt-4o-mini-tts` shuts down on January 6, 2027. These profiles now need `OPENAI_API_KEY` for the voices. A project that ran `podcast-creator init` keeps its old `speakers_config.json`: copy the three profiles from the new one, or change `tts_provider`, `tts_model` and each `voice_id` (#63)
+- The web interface suggests `gpt-realtime-2.1-mini` for OpenAI, instead of `tts-1`, and lists the voices it accepts. `nova`, `fable` and `onyx` are not among them. The model now changes with the provider in the speaker forms, where it kept the one of the previous provider (#63)
 
 ### Changed
+- Minimum Esperanto version raised to `esperanto[mp3]>=2.29.0`, which adds OpenAI's Realtime speech. With Gemini or Vertex AI, upgrade `langchain-google-genai` to 4.3.0 or newer: older versions fail with a 404 (#63)
+- **Breaking on Alpine (musl) Linux and 32-bit ARM:** the package no longer installs there. The `mp3` extra of Esperanto needs `lameenc`, which publishes no source package and no build for those systems. Use an image based on glibc, such as `python:3.12-slim` (#63)
 - An episode can have up to 20 segments, in the profile, in the argument and in the web interface. The limit was 10 (#61)
 - **Breaking for callers that asked for more than 20 segments:** `num_segments` above 20 is rejected in `create_podcast()` and `podcast_graph`, instead of going to the prompt. So is a fraction such as `2.5`, as in the episode profile (#61)
 

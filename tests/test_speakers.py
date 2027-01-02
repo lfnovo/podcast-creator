@@ -1,6 +1,7 @@
 """
 Tests for speaker profiles functionality
 """
+import importlib.resources
 import json
 
 import pytest
@@ -206,6 +207,43 @@ class TestSpeakerTtsOverrides:
         assert alice.tts_provider is None
         assert alice.tts_model is None
         assert alice.tts_config is None
+
+
+class TestBundledSpeakerProfiles:
+    """The profiles that ship with the package only use services that keep working."""
+
+    # https://developers.openai.com/api/docs/guides/realtime-conversations
+    REALTIME_VOICES = {
+        "alloy", "ash", "ballad", "cedar", "coral",
+        "echo", "marin", "sage", "shimmer", "verse",
+    }
+
+    @pytest.fixture
+    def bundled(self):
+        text = (
+            importlib.resources.files("podcast_creator.resources")
+            .joinpath("speakers_config.json")
+            .read_text(encoding="utf-8")
+        )
+        return SpeakerConfig(**json.loads(text))
+
+    @pytest.mark.parametrize(
+        "name", ["ai_researchers", "business_analysts", "solo_expert"]
+    )
+    def test_uses_openai_realtime_with_a_voice_per_speaker(self, bundled, name):
+        profile = bundled.get_profile(name)
+        voices = [speaker.voice_id for speaker in profile.speakers]
+
+        assert profile.tts_provider == "openai"
+        assert profile.tts_model == "gpt-realtime-2.1-mini"
+        assert set(voices) <= self.REALTIME_VOICES
+        assert len(set(voices)) == len(voices)
+
+    def test_mp3_encoder_of_realtime_speech_is_installed(self):
+        """Without the mp3 extra of Esperanto, every Realtime clip fails."""
+        from esperanto.providers.tts.openai_realtime import encode_pcm
+
+        assert encode_pcm(b"\x00\x00" * 24000, "mp3")
 
 
 if __name__ == "__main__":
