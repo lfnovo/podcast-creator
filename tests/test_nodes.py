@@ -49,7 +49,7 @@ class TestOutlineConfigMerging:
 
         mock_factory.create_language.assert_called_once_with(
             "openai",
-            "gpt-4o-mini",
+            "gpt-6-luna",
             config={
                 "max_tokens": DEFAULT_OUTLINE_MAX_TOKENS,
                 "structured": {
@@ -80,7 +80,7 @@ class TestOutlineConfigMerging:
 
         mock_factory.create_language.assert_called_once_with(
             "openai",
-            "gpt-4o-mini",
+            "gpt-6-luna",
             config={
                 "max_tokens": 6000,
                 "structured": {
@@ -111,7 +111,7 @@ class TestOutlineConfigMerging:
 
         mock_factory.create_language.assert_called_once_with(
             "openai",
-            "gpt-4o-mini",
+            "gpt-6-luna",
             config={
                 "max_tokens": DEFAULT_OUTLINE_MAX_TOKENS,
                 "structured": {
@@ -143,7 +143,7 @@ class TestOutlineConfigMerging:
 
         mock_factory.create_language.assert_called_once_with(
             "openai",
-            "gpt-4o-mini",
+            "gpt-6-luna",
             config={
                 "max_tokens": DEFAULT_OUTLINE_MAX_TOKENS,
                 "structured": {
@@ -198,7 +198,7 @@ class TestTranscriptConfigMerging:
 
         mock_factory.create_language.assert_called_once_with(
             "openai",
-            "gpt-4o-mini",
+            "gpt-6-luna",
             config={
                 "max_tokens": 10000,
                 "structured": {
@@ -251,7 +251,7 @@ class TestDefaultMaxTokens:
 
         mock_factory.create_language.assert_called_once_with(
             "openai",
-            "gpt-4o-mini",
+            "gpt-6-luna",
             config={
                 "max_tokens": DEFAULT_TRANSCRIPT_MAX_TOKENS,
                 "structured": {

@@ -34,7 +34,7 @@ async def main():
         output_dir="output/ai_developments_2024",
         speaker_config="ai_researchers",  # Uses Dr. Sarah Chen & Marcus Rivera
         outline_provider="openai",
-        outline_model="gpt-4o-mini",
+        outline_model="gpt-6-luna",
         transcript_provider="anthropic",
         transcript_model="claude-sonnet-5-5",
         num_segments=3

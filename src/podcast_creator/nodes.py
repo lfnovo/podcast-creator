@@ -32,8 +32,9 @@ from .retry import (
 from .state import PodcastState
 
 # Default output token limits; override via outline_config / transcript_config.
-# 8192 fits the bundled default models (gpt-4o-mini for outlines, claude-sonnet-5-5 for
-# transcripts). Models with a lower output cap need an explicit lower max_tokens.
+# 8192 is under the output cap of the bundled default models (gpt-6-luna for outlines,
+# claude-sonnet-5-5 for transcripts). gpt-6-luna reasons first, and its reasoning counts
+# towards the limit. Models with a lower output cap need an explicit lower max_tokens.
 DEFAULT_OUTLINE_MAX_TOKENS = 8192
 DEFAULT_TRANSCRIPT_MAX_TOKENS = 8192
 
@@ -241,7 +242,7 @@ async def generate_outline_node(state: PodcastState, config: RunnableConfig) -> 
     num_segments = validate_run_settings(num_segments, configurable)
 
     outline_provider = configurable.get("outline_provider", "openai")
-    outline_model_name = configurable.get("outline_model", "gpt-4o-mini")
+    outline_model_name = configurable.get("outline_model", "gpt-6-luna")
     outline_config = configurable.get("outline_config") or {}
 
     # Create outline model (json_schema, with a generic JSON fallback)
@@ -296,7 +297,7 @@ async def generate_transcript_node(state: PodcastState, config: RunnableConfig) 
 
     configurable = config.get("configurable", {})
     transcript_provider: str = configurable.get("transcript_provider", "openai")
-    transcript_model_name: str = configurable.get("transcript_model", "gpt-4o-mini")
+    transcript_model_name: str = configurable.get("transcript_model", "gpt-6-luna")
     transcript_config = configurable.get("transcript_config") or {}
 
     # Create validated transcript parser

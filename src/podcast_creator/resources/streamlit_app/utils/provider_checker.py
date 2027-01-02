@@ -106,8 +106,8 @@ class ProviderChecker:
         """
         defaults = {
             "openai": {
-                "outline": "gpt-4o",
-                "transcript": "gpt-4o",
+                "outline": "gpt-6-luna",
+                "transcript": "gpt-6-luna",
                 "tts": "gpt-realtime-2.1-mini"
             },
             "anthropic": {
@@ -115,12 +115,12 @@ class ProviderChecker:
                 "transcript": "claude-sonnet-5-5"
             },
             "gemini": {
-                "outline": "gemini-2.5-flash",
-                "transcript": "gemini-2.5-pro"
+                "outline": "gemini-3.5-flash-lite",
+                "transcript": "gemini-3.8-flash"
             },
             "google": {
-                "outline": "gemini-2.5-flash",
-                "transcript": "gemini-2.5-pro",
+                "outline": "gemini-3.5-flash-lite",
+                "transcript": "gemini-3.8-flash",
                 "tts": "standard"
             },
             "groq": {
@@ -136,20 +136,20 @@ class ProviderChecker:
                 "transcript": "meta-llama/llama-3.1-70b-instruct"
             },
             "azure": {
-                "outline": "gpt-4o",
-                "transcript": "gpt-4o"
+                "outline": "gpt-6-luna",
+                "transcript": "gpt-6-luna"
             },
             "mistral": {
                 "outline": "mistral-large-latest",
                 "transcript": "mistral-large-latest"
             },
             "deepseek": {
-                "outline": "deepseek-chat",
-                "transcript": "deepseek-chat"
+                "outline": "deepseek-flash",
+                "transcript": "deepseek-flash"
             },
             "xai": {
-                "outline": "grok-beta",
-                "transcript": "grok-beta"
+                "outline": "grok-4.7",
+                "transcript": "grok-4.7"
             },
             "elevenlabs": {
                 "tts": "eleven_flash_v2_5"
